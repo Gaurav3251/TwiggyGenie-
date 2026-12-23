@@ -11,7 +11,7 @@ flowchart LR
   end
   EXT[Claude Desktop / Cursor / Inspector]
   subgraph Vercel
-    API[Express: REST API and auth]
+    API[FastAPI: REST API and auth]
     AGENT[Genie: LangGraph]
     MCP[/mcp: Streamable HTTP, stateless/]
     SVC[Services]
@@ -35,22 +35,30 @@ flowchart LR
 ## Layout
 
 ```
-web             React (Vite) UI
-server
-  domain        diet, allergen, ETA, order status, stated allergies (pure, unit tested)
-  db            Drizzle schema, migrations, setup and seed
-  services      auth, catalogue, cart, orders, usage limit
-  http          REST routes
-  mcp           MCP tools
-  agent         LangGraph graph, replies, models, MCP client
-shared          types used by web and server
-api             Vercel function entry point
-evals           eval runner and results
-tests           unit and integration tests
-dataset         seed data
+frontend/src
+  app/                routes and pages; the only place features are combined
+  features/           auth, profile, chat, cart, orders (api, components, hooks)
+  components/ lib/ config/ types/   shared code
+backend/app
+  core/               settings, database, security, errors, logging
+  features/           auth, users, catalog, cart, orders
+                      (router, schemas, models, service, and pure rules)
+  agent/              LangGraph graph, state, prompts, fixed replies, chat route
+  mcp_server/         MCP tools and bearer auth
+  integrations/       llm providers, mcp_client
+backend/migrations    Alembic
+backend/scripts       database setup and seed
+backend/tests         unit, integration
+backend/evals         eval runner and results
 ```
 
-REST routes and MCP tools are thin adapters over the same services, so each rule exists once.
+Code is grouped by feature. A new feature gets its own folder under `backend/app/features` and, if it has a UI, under `frontend/src/features`.
+
+Dependency rules:
+
+- Frontend features import shared code only, never another feature. ESLint checks this.
+- Routers and MCP tools are thin adapters over services, so each rule exists once.
+- Safety rules (`catalog/rules.py`, `orders/lifecycle.py`) are pure functions with no database or framework code.
 
 ## Data model
 
@@ -109,7 +117,9 @@ flowchart TD
 
 | Choice | Gain | Cost |
 |---|---|---|
-| One Express app on Vercel | one URL, no cold-start sleep of free servers | functions time out at 300 s |
+| Python backend, TypeScript UI | mature agent tooling; typed UI | API shapes are written on both sides |
+| Sync database and agent code, in worker threads | simple to read and debug; works on Windows | one thread per active chat |
+| Two Vercel services, one URL | one URL, no cold-start sleep of free servers | functions time out at 300 s; Vercel Services is in beta |
 | Status from timestamps | no worker | status changes are not events; the stream polls |
 | Genie calls `/mcp` over HTTP | same path as external clients | an extra request per tool call |
 | Flash-Lite | largest free quota | weaker reasoning, covered by code rules |
