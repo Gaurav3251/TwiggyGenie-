@@ -1,0 +1,15 @@
+# Local Postgres, if you would rather not use Neon while developing.
+# DATABASE_URL=postgres://twiggy:twiggy@localhost:5432/twiggy
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: twiggy
+      POSTGRES_PASSWORD: twiggy # local development only
+      POSTGRES_DB: twiggy
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+volumes:
+  db-data:
