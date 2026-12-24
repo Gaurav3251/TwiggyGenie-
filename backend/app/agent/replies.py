@@ -31,8 +31,35 @@ def is_track_request(text: str) -> bool:
     )
 
 
+_NEGATED = r"\b(don'?t|do not|never|not|no need to|mat|nahi)\b.*\b{verb}|\b{verb}\w*\s+(mat|nahi|na)\b"
+_REPLACE = (
+    r"\b(replace|clear|empty|remove|delete)\b.{0,20}\b(cart|order|it|everything|all)\b"
+    r"|\bstart (over|fresh|again)\b|\bnew (cart|order)\b|^(please )?(replace|clear)( please| karo| kar do)?$"
+)
+
+
+def _clauses(text: str) -> list[str]:
+    return re.split(r"[.,;!?]|\bbut\b", text.lower().replace("\u2019", "'"))
+
+
 def wants_cancel_order(text: str) -> bool:
-    return bool(re.search(r"\bcancel\b.*\border\b|\border\b.*\bcancel\b", text, re.IGNORECASE))
+    """The user's own message must ask for it. "Do not cancel my order" does not."""
+    return any(
+        re.search(r"\bcancel\b.*\border\b|\border\b.*\bcancel\b", clause)
+        and not re.search(_NEGATED.format(verb="cancel"), clause)
+        for clause in _clauses(text)
+    )
+
+
+def allows_cart_replace(message: str, previous_reply: str) -> bool:
+    """Emptying the cart needs the user's word, not only the model's."""
+    for clause in _clauses(message):
+        clause = clause.strip()
+        if re.search(_REPLACE, clause) and not re.search(_NEGATED.format(verb="(replace|clear|empty|remove)"), clause):
+            return True
+    # A bare "yes" counts only when replacing was the one thing asked.
+    asked = previous_reply.lower()
+    return is_yes(message) and "replace" in asked and "first" not in asked
 
 
 def is_make_it_n(text: str) -> bool:

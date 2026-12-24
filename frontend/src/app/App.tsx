@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, Navigate, Route, Routes, useNavigate } from "react-router-dom";
-import { fetchMe } from "@/features/auth/api/auth";
+import { fetchMe, revoke } from "@/features/auth/api/auth";
 import { session } from "@/lib/session";
 import type { User } from "@/types";
 import { HomePage } from "./routes/HomePage";
@@ -21,7 +21,8 @@ export function App() {
 
   if (user === undefined) return <p className="p-8">Loading…</p>;
 
-  const logout = () => {
+  const logout = async (everywhere = false) => {
+    await revoke(everywhere).catch(() => {}); // the browser forgets the token even if the server is unreachable
     session.clear();
     setUser(null);
     navigate("/login");
@@ -34,13 +35,13 @@ export function App() {
         {user && (
           <nav className="flex items-center gap-2 text-sm">
             <Link to="/profile" className="btn-quiet">{user.city} · {user.diet}</Link>
-            <button onClick={logout} className="btn-quiet">Log out</button>
+            <button onClick={() => void logout()} className="btn-quiet">Log out</button>
           </nav>
         )}
       </header>
       <Routes>
         <Route path="/login" element={user ? <Navigate to="/" /> : <LoginPage onLogin={setUser} />} />
-        <Route path="/profile" element={user ? <ProfilePage user={user} onSave={setUser} /> : <Navigate to="/login" />} />
+        <Route path="/profile" element={user ? <ProfilePage user={user} onSave={setUser} onLogoutEverywhere={() => void logout(true)} /> : <Navigate to="/login" />} />
         <Route path="*" element={user ? <HomePage key={user.id} /> : <Navigate to="/login" />} />
       </Routes>
     </div>

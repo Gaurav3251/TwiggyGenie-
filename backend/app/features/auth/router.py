@@ -1,27 +1,62 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Header, Request
 from sqlalchemy.orm import Session
 
+from app.core.client import client_ip
+from app.core.config import get_settings
 from app.core.database import get_db
+from app.core.security import bearer_token
 from app.features.auth import service
-from app.features.auth.schemas import Credentials, SessionView, Signup, TokenView
-from app.features.users.schemas import ProfileInput
+from app.features.auth.dependencies import current_user
+from app.features.auth.schemas import Credentials, LogoutInput, SessionView, Signup, TokenView
+from app.features.limits import service as limits
+from app.features.users.schemas import ProfileInput, UserView
 
 router = APIRouter(tags=["auth"])
 
 
+def _count_new_account(db: Session, request: Request) -> None:
+    limits.hit(
+        db,
+        f"account:{client_ip(request)}",
+        get_settings().accounts_per_ip_hour,
+        limits.HOUR,
+        "Too many new accounts from your network. Try again later.",
+    )
+
+
 @router.post("/auth/signup", status_code=201)
-def signup(body: Signup, db: Session = Depends(get_db)) -> SessionView:
+def signup(body: Signup, request: Request, db: Session = Depends(get_db)) -> SessionView:
+    _count_new_account(db, request)
     user = service.create_user(db, body.email, body.password, body.profile)
     return SessionView(token=service.issue_token(db, user.id), user=user)
 
 
 @router.post("/auth/login")
-def login(body: Credentials, db: Session = Depends(get_db)) -> SessionView:
+def login(body: Credentials, request: Request, db: Session = Depends(get_db)) -> SessionView:
+    settings, ip = get_settings(), client_ip(request)
+    wait = "Too many login attempts. Try again in a few minutes."
+    # Keyed by address as well as account, so a stranger cannot lock somebody else out.
+    account = f"login:{ip}:{body.email.lower()}"
+    limits.hit(db, f"login:{ip}", settings.login_attempts_per_ip, limits.QUARTER_HOUR, wait)
+    limits.hit(db, account, settings.login_attempts_per_account, limits.QUARTER_HOUR, wait)
     token, user = service.login(db, body.email, body.password)
+    limits.reset(db, account)
     return SessionView(token=token, user=user)
 
 
+@router.post("/auth/logout", status_code=204)
+def logout(
+    body: LogoutInput,
+    authorization: str | None = Header(default=None),
+    user: UserView = Depends(current_user),
+    db: Session = Depends(get_db),
+) -> None:
+    """Revokes this token, or every token of the user."""
+    service.revoke_tokens(db, user.id, None if body.everywhere else bearer_token(authorization))
+
+
 @router.post("/eval/token")
-def eval_token(profile: ProfileInput, db: Session = Depends(get_db)) -> TokenView:
+def eval_token(profile: ProfileInput, request: Request, db: Session = Depends(get_db)) -> TokenView:
     """Required by the hackathon tests."""
+    _count_new_account(db, request)
     return TokenView(token=service.create_eval_user(db, profile))

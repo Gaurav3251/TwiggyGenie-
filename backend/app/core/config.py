@@ -19,7 +19,14 @@ class Settings(BaseSettings):
     enforce_open_hours: bool = False
     order_step_seconds: int = 60
     confirmation_ttl_seconds: int = 600
-    daily_message_limit: int = 40
+    daily_message_limit: int = 40  # chat messages per user
+    chat_messages_per_ip_day: int = 80
+    chat_messages_total_day: int = 150  # keeps one day's use inside the free LLM quota
+    accounts_per_ip_hour: int = 60
+    login_attempts_per_account: int = 10  # per address and account, in 15 minutes
+    login_attempts_per_ip: int = 60  # in 15 minutes
+    api_docs: bool = True  # never served on Vercel
+    vercel: str = ""  # set by Vercel itself
     token_days: int = 30
     port: int = 8000
     mcp_url: str = ""

@@ -8,6 +8,7 @@ from app.features.cart.schemas import CartLine, CartView
 from app.features.catalog import delivery
 from app.features.catalog.models import Dish, Restaurant
 from app.features.catalog.service import Extra, dish_problem, find_dish, is_open
+from app.features.users.models import User
 from app.features.users.schemas import UserView
 
 MAX_QUANTITY = 50
@@ -60,6 +61,8 @@ def add_to_cart(
     extra: Extra = Extra(),
 ) -> CartView:
     """mode "add" increases the quantity, "set" replaces it. Setting 0 removes the dish."""
+    # One change to a user's cart at a time, or two requests could mix restaurants or lose a quantity.
+    db.execute(select(User.id).where(User.id == user.id).with_for_update())
     dish, restaurant = find_dish(db, dish_id)
     rows = cart_rows(db, user.id)
     current = next((q for q, d, _ in rows if d.id == dish.id), 0)

@@ -1,12 +1,12 @@
 from pydantic import Field
 
 from app.core.schemas import CamelModel
-from app.core.types import Allergen, City, Diet
+from app.core.types import Allergen, City, Diet, UniqueAllergens
 
 
 class ProfileInput(CamelModel):
     diet: Diet
-    allergens: list[Allergen] = []
+    allergens: UniqueAllergens = []
     city: City
     budget: int | None = Field(default=None, gt=0, le=100_000)
     area: str | None = None

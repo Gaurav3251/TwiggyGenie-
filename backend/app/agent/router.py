@@ -8,7 +8,7 @@ from collections.abc import Iterator
 from functools import lru_cache
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header
+from fastapi import APIRouter, Depends, Header, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
@@ -18,6 +18,7 @@ from app.agent.graph import build_graph
 from app.agent.runner import run_turn
 from app.agent.state import Turn
 from app.agent.usage import count_message
+from app.core.client import client_ip
 from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.errors import AppError
@@ -51,11 +52,12 @@ def _graph():
 @router.post("/chat")
 def chat(
     body: ChatInput,
+    request: Request,
     authorization: str | None = Header(default=None),
     user: UserView = Depends(current_user),
     db: Session = Depends(get_db),
 ) -> StreamingResponse:
-    count_message(db, user.id)
+    count_message(db, user.id, client_ip(request))
     token = bearer_token(authorization)
     events: queue.Queue[dict | None] = queue.Queue()
 

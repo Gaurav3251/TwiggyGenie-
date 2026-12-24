@@ -19,6 +19,17 @@ export function CartPanel({ version }: { version: number }) {
     }
   }
 
+  return <CartSummary cart={cart} error={error} onChange={(dishId, quantity) => void change(dishId, quantity)} />;
+}
+
+interface SummaryProps {
+  cart: CartView | null;
+  error: string;
+  onChange: (dishId: string, quantity: number) => void;
+}
+
+/** What the cart looks like, separate from how it is loaded. */
+export function CartSummary({ cart, error, onChange }: SummaryProps) {
   return (
     <section className="card text-sm">
       <h2 className="font-semibold">Your cart</h2>
@@ -31,9 +42,9 @@ export function CartPanel({ version }: { version: number }) {
             {cart.items.map((i) => (
               <li key={i.dishId} className="flex items-center justify-between gap-2">
                 <span className="flex-1">{i.name}<br /><span className="text-slate-500">₹{i.lineTotal}</span></span>
-                <button className="btn-quiet" aria-label={`One less ${i.name}`} onClick={() => void change(i.dishId, i.quantity - 1)}>−</button>
+                <button className="btn-quiet" aria-label={`One less ${i.name}`} onClick={() => onChange(i.dishId, i.quantity - 1)}>−</button>
                 <span>{i.quantity}</span>
-                <button className="btn-quiet" aria-label={`One more ${i.name}`} onClick={() => void change(i.dishId, i.quantity + 1)}>+</button>
+                <button className="btn-quiet" aria-label={`One more ${i.name}`} onClick={() => onChange(i.dishId, i.quantity + 1)}>+</button>
               </li>
             ))}
           </ul>

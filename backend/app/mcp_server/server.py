@@ -9,11 +9,12 @@ from mcp.server.mcpserver import Context, MCPServer
 from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import CallToolResult, TextContent, ToolAnnotations
 from pydantic import BaseModel, Field
+from sqlalchemy.exc import DataError
 from sqlalchemy.orm import Session
 
 from app.core.database import session_scope
 from app.core.errors import AppError
-from app.core.types import Allergen, Diet
+from app.core.types import Diet, UniqueAllergens
 from app.features.cart import service as cart
 from app.features.cart.schemas import CartView
 from app.features.catalog import service as catalog
@@ -32,7 +33,9 @@ READ_ONLY = ToolAnnotations(read_only_hint=True)
 DESTRUCTIVE = ToolAnnotations(destructive_hint=True)
 
 StricterDiet = Annotated[Diet | None, Field(description="A stricter diet than the profile, if the user states one")]
-ExtraAllergens = Annotated[list[Allergen] | None, Field(description="Allergens the user mentions beyond their profile")]
+ExtraAllergens = Annotated[
+    UniqueAllergens | None, Field(description="Allergens the user mentions beyond their profile")
+]
 
 
 def _result(payload: dict, is_error: bool = False) -> CallToolResult:
@@ -49,6 +52,8 @@ def _run(ctx: Context, work: Callable[[Session, UserView], BaseModel]) -> CallTo
         return _result(data.model_dump(mode="json", by_alias=True))
     except AppError as err:
         return _result(err.body(), is_error=True)
+    except DataError:
+        return _result({"error": {"code": "invalid_input", "message": "Invalid characters in input"}}, is_error=True)
     except Exception:
         log.exception("tool failed")
         return _result({"error": {"code": "internal", "message": "Something went wrong"}}, is_error=True)

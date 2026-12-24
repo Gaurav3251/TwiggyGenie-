@@ -7,12 +7,14 @@ from fastapi import APIRouter, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy.exc import DataError
 from starlette.exceptions import HTTPException
 
 from app.agent.router import router as chat_router
-from app.core.config import ROOT
+from app.core.config import ROOT, get_settings
 from app.core.errors import AppError
 from app.core.logging import configure_logging
+from app.core.middleware import BodyLimitMiddleware, SecurityHeadersMiddleware
 from app.features.auth.router import router as auth_router
 from app.features.cart.router import router as cart_router
 from app.features.catalog.router import router as catalog_router
@@ -29,7 +31,8 @@ class SpaFiles(StaticFiles):
         try:
             return await super().get_response(path, scope)
         except HTTPException as err:
-            if err.status_code == 404 and not path.startswith(("api", "mcp")):
+            # MCP clients probe /.well-known after a 401 and expect a 404 there, not a web page.
+            if err.status_code == 404 and not path.startswith(("api", "mcp", ".well-known")):
                 return FileResponse(Path(str(self.directory)) / "index.html")
             raise
 
@@ -48,15 +51,19 @@ def create_app() -> FastAPI:
         async with mcp.session_manager.run():
             yield
 
+    docs = get_settings().api_docs and not get_settings().vercel
     app = FastAPI(
         title="Twiggy Genie",
         version="1.0.0",
         lifespan=lifespan,
-        docs_url="/api/docs",
-        openapi_url="/api/openapi.json",
+        docs_url="/api/docs" if docs else None,
+        openapi_url="/api/openapi.json" if docs else None,
         redoc_url=None,
     )
+    # The last one added runs first.
     app.add_middleware(McpAuthMiddleware)
+    app.add_middleware(BodyLimitMiddleware)
+    app.add_middleware(SecurityHeadersMiddleware)
 
     api = APIRouter(prefix="/api")
 
@@ -77,6 +84,10 @@ def create_app() -> FastAPI:
     def invalid(_: Request, err: RequestValidationError):
         details = "; ".join(f"{'.'.join(str(p) for p in e['loc'][1:])}: {e['msg']}" for e in err.errors())
         return _error(400, "invalid_input", details)
+
+    @app.exception_handler(DataError)
+    def bad_data(_: Request, err: DataError):  # for example a null character in a text field
+        return _error(400, "invalid_input", "That input contains characters that cannot be stored")
 
     @app.exception_handler(HTTPException)
     def http_error(_: Request, err: HTTPException):

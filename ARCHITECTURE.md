@@ -2,6 +2,15 @@
 
 Status: core built.
 
+## Security
+
+- Access: opaque tokens stored as hashes, revocable on logout; every query is scoped to the token's user.
+- Abuse: rate limits are counted in Postgres so all instances share them; request bodies are capped at 64 KB.
+- Agent: the model cannot place orders, and emptying a cart or cancelling needs the user's own words.
+- Known limits: sign-up still reveals that an email is taken (there is no email verification), and MCP
+  clients other than Genie cannot be forced to show a human the order preview.
+- Tested by local penetration testing; the deployed site has not been tested.
+
 ## Diagram
 
 ```mermaid

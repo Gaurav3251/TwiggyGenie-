@@ -6,4 +6,6 @@ type Session = { token: string; user: User };
 export const login = (email: string, password: string) => api<Session>("/auth/login", { email, password });
 export const signup = (email: string, password: string, profile: unknown) =>
   api<Session>("/auth/signup", { email, password, profile });
+/** Revokes the token on the server, or with everywhere every token of this account. */
+export const revoke = (everywhere = false) => api("/auth/logout", { everywhere });
 export const fetchMe = () => api<User>("/me");

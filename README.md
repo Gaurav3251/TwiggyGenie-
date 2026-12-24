@@ -120,7 +120,7 @@ All routes are under `/api` and need the bearer token, except health, areas, aut
 
 | Route | Purpose |
 |---|---|
-| `POST /auth/signup`, `POST /auth/login` | accounts |
+| `POST /auth/signup`, `POST /auth/login`, `POST /auth/logout` | accounts; logout revokes the token, or all with `{"everywhere": true}` |
 | `GET /me`, `PUT /me` | profile |
 | `GET /restaurants` | filters: `query`, `cuisine`, `veg_only`, `min_spice`, `max_price`, `min_rating`, `max_eta_minutes` |
 | `GET /restaurants/{id}/menu` | menu |
@@ -184,8 +184,19 @@ If Services does not work for your account: the backend also serves `frontend/di
 
 - Restaurants with `is_open: false` never take orders. Set `ENFORCE_OPEN_HOURS=true` to also check `open_hours` (IST).
 - Each order stage lasts `ORDER_STEP_SECONDS` (60 by default).
-- Each user can send 40 chat messages a day, to protect the free LLM quota.
+- Chat limits protect the free LLM quota: 40 messages a day per user, 80 per network, 150 in total.
+- Each network can create 60 accounts an hour and try a password 10 times per account in 15 minutes.
+- All limits are settings (see `backend/app/core/config.py`), for example `CHAT_MESSAGES_TOTAL_DAY`.
+- After pulling new code, run the database setup again: it applies new migrations.
 - Free LLM tiers may use prompts to improve their products. Use test data only.
+
+## Next steps
+
+- Run the eval on at least 25 sample requests and record the results here.
+- Deploy to Vercel and check the live link in an incognito window.
+- Try `/mcp` from MCP Inspector, Claude Desktop or Cursor.
+- Add frontend click tests (needs `@testing-library/react` and `jsdom`, both free).
+- Then, if time allows: a landing page, "your usual", voice and group orders.
 
 ## AI usage log
 

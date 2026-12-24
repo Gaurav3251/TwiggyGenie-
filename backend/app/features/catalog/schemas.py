@@ -2,7 +2,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from app.core.types import Allergen, Diet
+from app.core.types import Diet, UniqueAllergens
 
 
 class SearchInput(BaseModel):
@@ -14,7 +14,7 @@ class SearchInput(BaseModel):
     min_rating: float | None = Field(default=None, ge=0, le=5)
     max_eta_minutes: float | None = Field(default=None, gt=0)
     diet: Diet | None = None
-    exclude_allergens: list[Allergen] | None = None
+    exclude_allergens: UniqueAllergens | None = None
 
 
 class DishView(BaseModel):

@@ -1,7 +1,8 @@
 import uuid
 from datetime import UTC, datetime, timedelta
+from functools import lru_cache
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -33,9 +34,25 @@ def create_user(db: Session, email: str, password: str, profile: ProfileInput) -
     return to_view(user)
 
 
+@lru_cache
+def _dummy_hash() -> str:
+    """Checked for unknown emails, so both kinds of failure take the same time."""
+    return hash_password(uuid.uuid4().hex)
+
+
+def revoke_tokens(db: Session, user_id: int, token: str | None = None) -> None:
+    """Without a token, signs the user out everywhere."""
+    statement = delete(ApiToken).where(ApiToken.user_id == user_id)
+    if token:
+        statement = statement.where(ApiToken.token_hash == token_digest(token))
+    db.execute(statement)
+    db.commit()
+
+
 def login(db: Session, email: str, password: str) -> tuple[str, UserView]:
     user = db.scalar(select(User).where(User.email == email.lower()))
-    if not user or not verify_password(password, user.password_hash):
+    matches = verify_password(password, user.password_hash if user else _dummy_hash())
+    if not user or not matches:
         raise AppError("bad_credentials", "Wrong email or password", 401)
     return issue_token(db, user.id), to_view(user)
 

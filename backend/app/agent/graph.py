@@ -49,6 +49,13 @@ def _human_indexes(messages: list[BaseMessage]) -> list[int]:
     return [i for i, m in enumerate(messages) if isinstance(m, HumanMessage)]
 
 
+def _last_exchange(messages: list[BaseMessage]) -> tuple[str, str]:
+    """The user's latest message and what Genie said just before it."""
+    latest = _human_indexes(messages)[-1]
+    before = (str(m.text) for m in reversed(messages[:latest]) if isinstance(m, AIMessage) and m.text)
+    return str(messages[latest].content), next(before, "")
+
+
 def _recent(messages: list[BaseMessage]) -> list[BaseMessage]:
     """The last few turns, starting at a user message so tool calls stay paired."""
     starts = _human_indexes(messages)
@@ -103,11 +110,11 @@ def build_graph(model: Model, checkpointer: BaseCheckpointSaver):
                     args["exclude_allergens"] = stated
                 if state.get("diet"):
                     args["diet"] = state["diet"]
+            if args.get("replace_cart") and not replies.allows_cart_replace(*_last_exchange(state["messages"])):
+                args["replace_cart"] = False  # the service then tells the model to ask the user
             if name == "place_order" or name not in available:
                 result = ToolResult(False, {"error": {"code": "not_allowed", "message": "That tool is not available"}})
-            elif name == "cancel_order" and not replies.wants_cancel_order(
-                str(state["messages"][_human_indexes(state["messages"])[-1]].content)
-            ):
+            elif name == "cancel_order" and not replies.wants_cancel_order(_last_exchange(state["messages"])[0]):
                 result = ToolResult(
                     False, {"error": {"code": "not_requested", "message": "The user did not ask to cancel an order"}}
                 )

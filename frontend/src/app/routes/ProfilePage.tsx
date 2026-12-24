@@ -5,7 +5,13 @@ import { fromUser, toPayload, useProfileForm } from "@/features/profile/form";
 import { session } from "@/lib/session";
 import type { User } from "@/types";
 
-export function ProfilePage({ user, onSave }: { user: User; onSave: (u: User) => void }) {
+interface Props {
+  user: User;
+  onSave: (u: User) => void;
+  onLogoutEverywhere: () => void;
+}
+
+export function ProfilePage({ user, onSave, onLogoutEverywhere }: Props) {
   const [form, setForm] = useProfileForm(fromUser(user));
   const [note, setNote] = useState("");
 
@@ -31,7 +37,8 @@ export function ProfilePage({ user, onSave }: { user: User; onSave: (u: User) =>
         <h2 className="font-semibold">Use Twiggy from your own assistant (MCP)</h2>
         <p>Server URL: <code>{location.origin}/mcp</code></p>
         <button className="btn-quiet" onClick={() => void navigator.clipboard.writeText(session.token!)}>Copy my access token</button>
-        <p className="text-slate-500">Keep it private. It can place orders as you.</p>
+        <p className="text-slate-500">Keep it private. It can place orders as you. Logging out cancels it.</p>
+        <button className="btn-quiet" onClick={onLogoutEverywhere}>Sign out on all devices</button>
       </div>
     </main>
   );
