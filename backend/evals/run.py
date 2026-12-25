@@ -11,6 +11,7 @@ import sys
 import threading
 import time
 import uuid
+from collections import Counter
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -18,6 +19,7 @@ import uvicorn
 from langgraph.checkpoint.memory import InMemorySaver
 
 from app.agent.graph import build_graph
+from app.agent.memory import remember
 from app.agent.runner import run_turn
 from app.agent.state import Turn
 from app.core.config import ROOT, get_settings
@@ -51,6 +53,7 @@ def run_intent(intent: dict, model, usage: dict, mcp_url: str) -> dict:
     with session_scope() as db:
         token = create_eval_user(db, ProfileInput.model_validate(intent["profile"]))
         user = user_for_token(db, token)
+        memory = remember(db, user)
 
     events: list[dict] = []
     failures: list[str] = []
@@ -77,7 +80,7 @@ def run_intent(intent: dict, model, usage: dict, mcp_url: str) -> dict:
             thread = str(uuid.uuid4())
 
             def say(message: str) -> None:
-                run_turn(graph, thread, message, Turn(toolbox, user, events.append))
+                run_turn(graph, thread, message, Turn(toolbox, user, events.append, memory))
 
             say(intent["text"])
             if expect.get("asks_again_above_2000") and not awaiting():
@@ -141,7 +144,6 @@ def run_intent(intent: dict, model, usage: dict, mcp_url: str) -> dict:
 
 
 def report(results: list[dict], usage: dict) -> str:
-    settings = get_settings()
     total = len(results)
     passed = sum(r["passed"] for r in results)
     price_in = float(os.getenv("PRICE_INPUT_PER_M") or 0)
@@ -161,10 +163,11 @@ def report(results: list[dict], usage: dict) -> str:
         for r in results
         if not r["passed"]
     )
-    model = settings.gemini_model if settings.gemini_api_key else settings.groq_model
+    # Several models can answer in one run, because Groq takes over when Gemini's free quota is used up.
+    models = ", ".join(f"{name} ({calls} calls)" for name, calls in usage["models"].most_common())
     return f"""# Eval results
 
-Run: {datetime.now(UTC):%Y-%m-%d %H:%M} UTC · model: {model}
+Run: {datetime.now(UTC):%Y-%m-%d %H:%M} UTC · models: {models}
 
 | Metric | Value |
 |---|---|
@@ -196,12 +199,13 @@ def main() -> None:
         intents = [i for i in intents if i["id"] in wanted]
     delay = float(os.getenv("EVAL_DELAY_SECONDS") or 5)  # stays under free-tier per-minute limits
 
-    usage = {"calls": 0, "input": 0, "output": 0}
+    usage = {"calls": 0, "input": 0, "output": 0, "models": Counter()}
     real = default_model()
 
-    def counted(messages, tools):
-        response = real(messages, tools)
+    def counted(messages, tools, on_text):
+        response = real(messages, tools, on_text)
         usage["calls"] += 1
+        usage["models"][response.response_metadata.get("model_name", "unknown")] += 1
         tokens = response.usage_metadata or {}
         usage["input"] += tokens.get("input_tokens", 0)
         usage["output"] += tokens.get("output_tokens", 0)

@@ -6,10 +6,20 @@ const headers = () => ({
   ...(session.token ? { Authorization: `Bearer ${session.token}` } : {}),
 });
 
-export async function api<T>(path: string, body?: unknown, method = body ? "POST" : "GET"): Promise<T> {
-  const res = await fetch(`/api${path}`, { method, headers: headers(), body: body ? JSON.stringify(body) : undefined });
+/** A failure the server explained. `code` lets a screen react to a particular one. */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    public code = "",
+  ) {
+    super(message);
+  }
+}
+
+export async function api<T>(path: string, body?: unknown, method = body ? "POST" : "GET", extra: Record<string, string> = {}): Promise<T> {
+  const res = await fetch(`/api${path}`, { method, headers: { ...headers(), ...extra }, body: body ? JSON.stringify(body) : undefined });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error?.message ?? `Request failed (${res.status})`);
+  if (!res.ok) throw new ApiError(data.error?.message ?? `Request failed (${res.status})`, data.error?.code);
   return data as T;
 }
 

@@ -66,4 +66,10 @@ def connect(url: str, token: str) -> Iterator[Toolbox]:
         specs = [
             {"name": t.name, "description": t.description or "", "parameters": _simplify(t.input_schema)} for t in tools
         ]
-        yield Toolbox(client, portal, specs)
+        failure = None
+        try:
+            yield Toolbox(client, portal, specs)
+        except Exception as err:  # noqa: BLE001 - raised again below
+            failure = err
+    if failure:  # raised out here, because the client would wrap it in an exception group
+        raise failure

@@ -35,3 +35,12 @@ def stated_diet(text: str) -> str | None:
     if re.search(r"\b(i am|i'm|im)\s+(a\s+)?(pure\s+)?veg(etarian)?\b|\bvegetarian\b|\bpure veg\b", t):
         return "veg"
     return None
+
+
+def stated_minutes(text: str) -> int | None:
+    """ "in 30 minutes", "within half an hour". The preview says so when the order will take longer."""
+    t = text.lower()
+    if re.search(r"\bhalf an hour\b|\baadhe ghante\b", t):
+        return 30
+    match = re.search(r"\b(\d{1,3})\s*-?\s*min", t)
+    return int(match[1]) if match else None

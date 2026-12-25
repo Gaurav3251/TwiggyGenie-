@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db, session_scope
 from app.features.auth.dependencies import current_user
 from app.features.orders import service
-from app.features.orders.schemas import OrderView, PlaceOrderInput, PreviewView
+from app.features.orders.schemas import OrderView, PlaceOrderInput, PreviewView, UsualView
 from app.features.users.schemas import UserView
 
 router = APIRouter(prefix="/orders", tags=["orders"])
@@ -30,6 +30,11 @@ def place(body: PlaceOrderInput, user: UserView = Depends(current_user), db: Ses
 @router.get("")
 def list_all(user: UserView = Depends(current_user), db: Session = Depends(get_db)) -> list[OrderView]:
     return service.list_orders(db, user)
+
+
+@router.get("/usual")
+def usual(user: UserView = Depends(current_user), db: Session = Depends(get_db)) -> list[UsualView]:
+    return service.usual_orders(db, user)
 
 
 @router.get("/{order_id}")

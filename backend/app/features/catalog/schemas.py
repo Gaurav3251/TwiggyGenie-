@@ -10,11 +10,18 @@ class SearchInput(BaseModel):
     cuisine: str | None = Field(default=None, max_length=40)
     veg_only: bool | None = None
     min_spice: int | None = Field(default=None, ge=0, le=5)
+    max_spice: int | None = Field(default=None, ge=0, le=5)
     max_price: float | None = Field(default=None, gt=0)
     min_rating: float | None = Field(default=None, ge=0, le=5)
     max_eta_minutes: float | None = Field(default=None, gt=0)
     diet: Diet | None = None
     exclude_allergens: UniqueAllergens | None = None
+
+
+class BrowseInput(SearchInput):
+    """The web app can show more than an assistant should read."""
+
+    limit: int = Field(default=5, ge=1, le=30)
 
 
 class DishView(BaseModel):
@@ -51,3 +58,4 @@ class MenuView(BaseModel):
     delivers_to_you: bool
     dishes: list[DishView]
     hidden_unsafe_dishes: int
+    note: str | None = None

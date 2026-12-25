@@ -12,12 +12,12 @@ from app.core.errors import AppError
 from app.core.types import LARGE_ORDER_LIMIT
 from app.features.cart.models import CartItem
 from app.features.cart.schemas import CartLine, CartView
-from app.features.cart.service import CartRow, cart_rows, to_cart_view
-from app.features.catalog.models import Restaurant
+from app.features.cart.service import CartRow, cart_problem, cart_rows, to_cart_view
+from app.features.catalog.models import Dish, Restaurant
 from app.features.catalog.service import Extra, dish_problem, is_open
 from app.features.orders.lifecycle import can_cancel, order_status
 from app.features.orders.models import Confirmation, Order
-from app.features.orders.schemas import OrderView, PreviewView
+from app.features.orders.schemas import OrderView, PreviewView, UsualItem, UsualView
 from app.features.users.models import User
 from app.features.users.schemas import UserView
 
@@ -26,16 +26,8 @@ def _check_cart(user: UserView, rows: list[CartRow], extra: Extra = Extra()) -> 
     """Everything that must hold before a cart can become an order."""
     if not rows:
         raise AppError("empty_cart", "The cart is empty")
-    restaurant = rows[0][2]
-    if any(r.id != restaurant.id for _, _, r in rows):
-        raise AppError("mixed_cart", "An order can only come from one restaurant", 409)
-    if restaurant.city != user.city:
-        raise AppError("wrong_city", f"{restaurant.name} does not deliver to {user.city}")
-    if not is_open(restaurant):
-        raise AppError("restaurant_closed", f"{restaurant.name} is closed and cannot take orders", 409)
-    for _, dish, _ in rows:
-        if problem := dish_problem(user, dish, extra):
-            raise AppError("unsafe_dish", f"{problem}. Remove it from the cart first.", 422)
+    if problem := cart_problem(user, rows, extra):
+        raise problem
 
 
 def _fingerprint(user: UserView, cart: CartView) -> str:
@@ -156,3 +148,32 @@ def cancel_order(db: Session, user: UserView, order_id: str) -> OrderView:
     db.get_one(Order, order_id).cancelled_at = datetime.now(UTC)
     db.commit()
     return track_order(db, user, order_id)
+
+
+def usual_orders(db: Session, user: UserView, limit: int = 3) -> list[UsualView]:
+    """Repeated baskets, most frequent first. Only ones that can still be ordered safely today."""
+    baskets: dict[tuple, UsualView] = {}
+    for order, restaurant_name in _find(db, user.id, limit=30):  # newest first, so ties keep the latest
+        if order.cancelled_at:
+            continue
+        lines = sorted((CartLine.model_validate(item) for item in order.items), key=lambda line: line.dish_id)
+        key = (order.restaurant_id, *((line.dish_id, line.quantity) for line in lines))
+        if key in baskets:
+            baskets[key].times += 1
+        else:
+            items = [UsualItem(dish_id=line.dish_id, name=line.name, quantity=line.quantity) for line in lines]
+            baskets[key] = UsualView(
+                restaurant_id=order.restaurant_id, restaurant_name=restaurant_name, items=items, times=1
+            )
+
+    def still_possible(basket: UsualView) -> bool:
+        restaurant = db.get_one(Restaurant, basket.restaurant_id)
+        dishes = [db.get(Dish, item.dish_id) for item in basket.items]
+        return (
+            restaurant.city == user.city
+            and is_open(restaurant)
+            and all(dish and not dish_problem(user, dish) for dish in dishes)
+        )
+
+    ranked = sorted(baskets.values(), key=lambda basket: -basket.times)
+    return [basket for basket in ranked if still_possible(basket)][:limit]

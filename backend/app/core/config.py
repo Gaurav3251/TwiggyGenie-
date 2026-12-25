@@ -14,8 +14,12 @@ class Settings(BaseSettings):
     database_url: str = ""
     gemini_api_key: str = ""
     groq_api_key: str = ""
-    gemini_model: str = "gemini-3.5-flash-lite"
-    groq_model: str = "openai/gpt-oss-20b"
+    # Tried in this order. Each has its own free quota. Models without a key are skipped.
+    llm_models: str = (
+        "gemini:gemini-3.5-flash-lite,gemini:gemini-3.1-flash-lite,groq:openai/gpt-oss-120b,groq:qwen/qwen3.8-27b"
+    )
+    llm_strong_model: str = "groq:openai/gpt-oss-120b"  # goes first when a turn is taking many steps
+    use_weather: bool = True  # suggestions ask open-meteo.com for the weather in the user's area
     enforce_open_hours: bool = False
     order_step_seconds: int = 60
     confirmation_ttl_seconds: int = 600
@@ -25,6 +29,15 @@ class Settings(BaseSettings):
     accounts_per_ip_hour: int = 60
     login_attempts_per_account: int = 10  # per address and account, in 15 minutes
     login_attempts_per_ip: int = 60  # in 15 minutes
+    guest_items_per_ip_hour: int = 60
+    reset_emails_per_ip_hour: int = 10
+    # Password reset emails. Any SMTP account works; without one the feature is off.
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_from: str = ""
+    public_url: str = ""  # used in emailed links; never taken from the request, which can be forged
     api_docs: bool = True  # never served on Vercel
     vercel: str = ""  # set by Vercel itself
     token_days: int = 30
@@ -40,6 +53,14 @@ class Settings(BaseSettings):
         if self.vercel_project_production_url:
             return f"https://{self.vercel_project_production_url}/mcp"
         return f"http://127.0.0.1:{self.port}/mcp"
+
+    @property
+    def web_url(self) -> str:
+        if self.public_url:
+            return self.public_url.rstrip("/")
+        if self.vercel_project_production_url:
+            return f"https://{self.vercel_project_production_url}"
+        return "http://localhost:5173"
 
     def require_database_url(self) -> str:
         if not self.database_url:

@@ -16,6 +16,19 @@ class OrderView(CamelModel):
     eta_minutes: int
 
 
+class UsualItem(CamelModel):
+    dish_id: str
+    name: str
+    quantity: int
+
+
+class UsualView(CamelModel):
+    restaurant_id: str
+    restaurant_name: str
+    items: list[UsualItem]
+    times: int
+
+
 class PlaceOrderInput(CamelModel):
     confirmation_id: str
     confirm_large_order: bool = False

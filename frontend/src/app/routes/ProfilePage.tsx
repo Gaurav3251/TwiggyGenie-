@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { Icon } from "@/components/Icon";
 import { saveProfile } from "@/features/profile/api/profile";
 import { ProfileFields } from "@/features/profile/components/ProfileFields";
 import { fromUser, toPayload, useProfileForm } from "@/features/profile/form";
@@ -14,32 +15,36 @@ interface Props {
 export function ProfilePage({ user, onSave, onLogoutEverywhere }: Props) {
   const [form, setForm] = useProfileForm(fromUser(user));
   const [note, setNote] = useState("");
+  const [copied, setCopied] = useState(false);
 
   async function save(e: FormEvent) {
     e.preventDefault();
     try {
       onSave(await saveProfile(toPayload(form)));
-      setNote("Saved.");
+      setNote("Saved. Genie follows this from now on.");
     } catch (err) {
       setNote((err as Error).message);
     }
   }
 
   return (
-    <main className="mx-auto w-full max-w-md space-y-3 overflow-y-auto">
-      <form onSubmit={save} className="card space-y-3">
-        <h1 className="text-lg font-semibold">Profile</h1>
+    <main className="mx-auto grid w-full max-w-5xl items-start gap-4 pb-6 md:grid-cols-[1.4fr_1fr]">
+      <form onSubmit={save} className="card space-y-5">
+        <h1 className="text-2xl font-semibold">Your profile</h1>
+        <p className="text-sm text-mute">{user.email}</p>
         <ProfileFields form={form} onChange={setForm} />
-        <button className="btn">Save</button>
-        <p role="status" className="text-sm">{note}</p>
+        <div className="flex items-center gap-3"><button className="btn">Save</button><p role="status" className="text-sm">{note}</p></div>
       </form>
-      <div className="card space-y-2 text-sm">
-        <h2 className="font-semibold">Use Twiggy from your own assistant (MCP)</h2>
-        <p>Server URL: <code>{location.origin}/mcp</code></p>
-        <button className="btn-quiet" onClick={() => void navigator.clipboard.writeText(session.token!)}>Copy my access token</button>
-        <p className="text-slate-500">Keep it private. It can place orders as you. Logging out cancels it.</p>
+      <section className="card space-y-3 text-sm">
+        <h2 className="flex items-center gap-2 text-lg font-semibold"><Icon name="plug" /> Order from your own assistant</h2>
+        <p>Add Twiggy to any assistant that lets you add an MCP server with a token. Your diet and allergy rules apply there too.</p>
+        <p>Server address<br /><code className="mt-1 block overflow-x-auto rounded-2xl bg-raised px-4 py-2.5">{location.origin}/mcp</code></p>
+        <button className="btn-quiet" onClick={() => void navigator.clipboard.writeText(session.token!).then(() => setCopied(true))}>
+          <Icon name={copied ? "check" : "copy"} className="size-4" /> {copied ? "Token copied" : "Copy my access token"}
+        </button>
+        <p className="text-mute">Keep it private: it can place orders as you. Logging out cancels it.</p>
         <button className="btn-quiet" onClick={onLogoutEverywhere}>Sign out on all devices</button>
-      </div>
+      </section>
     </main>
   );
 }

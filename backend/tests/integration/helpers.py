@@ -42,7 +42,7 @@ def scripted(messages, tools):
 
 
 def agent(box, user, model):
-    graph = build_graph(model, InMemorySaver())
+    graph = build_graph(lambda messages, tools, on_text: model(messages, tools), InMemorySaver())
     events: list[dict] = []
     thread = str(uuid.uuid4())
     return events, lambda message: run_turn(graph, thread, message, Turn(box, user, events.append))

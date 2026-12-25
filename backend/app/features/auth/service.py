@@ -9,10 +9,12 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.core.errors import AppError
 from app.core.security import hash_password, new_token, token_digest, verify_password
-from app.features.auth.models import ApiToken
+from app.features.auth.models import ApiToken, PasswordReset
 from app.features.users.models import User
 from app.features.users.schemas import ProfileInput, UserView
 from app.features.users.service import profile_columns, to_view
+
+RESET_LIFETIME = timedelta(minutes=30)
 
 
 def issue_token(db: Session, user_id: int) -> str:
@@ -55,6 +57,34 @@ def login(db: Session, email: str, password: str) -> tuple[str, UserView]:
     if not user or not matches:
         raise AppError("bad_credentials", "Wrong email or password", 401)
     return issue_token(db, user.id), to_view(user)
+
+
+def request_password_reset(db: Session, email: str) -> tuple[str, str] | None:
+    """The address and a one-time link, or None for an unknown email. Callers must not reveal which."""
+    user = db.scalar(select(User).where(User.email == email.lower()))
+    if not user:
+        return None
+    token = new_token()
+    db.execute(delete(PasswordReset).where(PasswordReset.user_id == user.id))
+    db.add(
+        PasswordReset(token_hash=token_digest(token), user_id=user.id, expires_at=datetime.now(UTC) + RESET_LIFETIME)
+    )
+    db.commit()
+    # After the #, so the token never appears in server logs.
+    return user.email, f"{get_settings().web_url}/reset#{token}"
+
+
+def reset_password(db: Session, token: str, password: str) -> None:
+    """Works once, and signs the user out everywhere in case somebody else was in."""
+    user_id = db.scalar(
+        delete(PasswordReset)
+        .where(PasswordReset.token_hash == token_digest(token), PasswordReset.expires_at > datetime.now(UTC))
+        .returning(PasswordReset.user_id)
+    )
+    if not user_id:
+        raise AppError("bad_reset_link", "This link has expired or was already used. Ask for a new one.", 400)
+    db.get_one(User, user_id).password_hash = hash_password(password)
+    revoke_tokens(db, user_id)
 
 
 def user_for_token(db: Session, token: str) -> UserView | None:

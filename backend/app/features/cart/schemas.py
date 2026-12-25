@@ -18,8 +18,9 @@ class CartView(CamelModel):
     restaurant_name: str | None
     items: list[CartLine]
     total: int
-    eta_minutes: int | None
+    eta_minutes: int | None  # None when the restaurant does not deliver to the user
     warnings: list[str]
+    problem: str | None = None  # why this cart cannot be ordered right now
 
 
 class CartItemInput(CamelModel):

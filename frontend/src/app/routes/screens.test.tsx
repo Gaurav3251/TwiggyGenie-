@@ -14,6 +14,7 @@ const user: User = {
   city: "Bengaluru",
   budget: 500,
   address: "MG Road, Bengaluru",
+  area: "MG Road",
   lat: 12.97,
   lng: 77.6,
 };
@@ -29,27 +30,31 @@ describe("screens", () => {
     vi.stubGlobal("location", { origin: "https://example.test" });
     const html = renderToStaticMarkup(<ProfilePage user={user} onSave={() => {}} onLogoutEverywhere={() => {}} />);
     expect(html).toContain('value="500"');
-    expect(html).toMatch(/checked=""\/>peanut/);
+    expect(html).toMatch(/aria-pressed="true">peanut/);
     expect(html).toContain("https://example.test/mcp");
     vi.unstubAllGlobals();
   });
 
-  it("chat shows examples at first, then messages and tool calls", () => {
+  it("chat shows a welcome at first, then messages, steps and orders", () => {
     const list = (items: Parameters<typeof MessageList>[0]["items"]) =>
-      renderToStaticMarkup(<MessageList items={items} busy={false} onExample={() => {}} />);
-    expect(list([])).toContain("Tell me what you feel like eating");
+      renderToStaticMarkup(<MessageList items={items} busy={false} welcome="Welcome" renderOrder={(id) => `Order ${id}`} />);
+    expect(list([])).toContain("Welcome");
     const html = list([
       { id: "1", kind: "user", text: "chicken biryani" },
-      { id: "2", kind: "tool", name: "search_restaurants", args: {}, ok: true, result: {} },
+      { id: "2", kind: "tool", name: "search_restaurants", args: { query: "biryani" }, ok: true, result: { total_restaurants: 4 } },
+      { id: "3", kind: "genie", text: "**Dum Biryani** <b>" },
+      { id: "4", kind: "order", orderId: "ORD-1" },
     ]);
-    expect(html).toContain("chicken biryani");
-    expect(html).toContain("search_restaurants");
+    for (const text of ["chicken biryani", "4 places found", "<strong>Dum Biryani</strong> &lt;b&gt;", "Order ORD-1"]) expect(html).toContain(text);
   });
 
   it("turns a saved profile into a form and back", () => {
     const form = fromUser(user);
-    expect(form).toMatchObject({ area: "MG Road", budget: "500" });
-    expect(toPayload(form).budget).toBe(500);
+    expect(form).toMatchObject({ area: "MG Road", street: "", budget: "500" });
+    expect(toPayload(form)).toMatchObject({ budget: 500, address: null });
     expect(toPayload({ ...form, budget: "" }).budget).toBeNull();
+    const address = toPayload({ ...form, street: "Flat 4, Rose Villa" }).address!;
+    expect(address).toBe("Flat 4, Rose Villa, MG Road, Bengaluru");
+    expect(fromUser({ ...user, address }).street).toBe("Flat 4, Rose Villa");
   });
 });

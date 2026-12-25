@@ -11,6 +11,19 @@ export interface User {
   city: City;
   budget: number | null;
   address: string;
+  area: string;
   lat: number;
   lng: number;
+}
+
+export type Cuisine = "South Indian" | "North Indian" | "Biryani" | "Chinese" | "Street Food" | "Healthy" | "Seafood" | "Desserts";
+
+/** Search, menu and group results. Their keys are snake_case because MCP tools share the shape. */
+export interface Dish {
+  dish_id: string;
+  name: string;
+  price: number;
+  veg_type: "veg" | "egg" | "nonveg";
+  spice_level: number;
+  allergens: string[];
 }

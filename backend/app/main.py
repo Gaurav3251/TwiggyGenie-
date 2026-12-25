@@ -1,5 +1,6 @@
 """Application factory. Run locally with: uvicorn app.main:app --reload"""
 
+import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -7,7 +8,8 @@ from fastapi import APIRouter, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from sqlalchemy.exc import DataError
+from psycopg.errors import UndefinedColumn, UndefinedTable
+from sqlalchemy.exc import DataError, ProgrammingError
 from starlette.exceptions import HTTPException
 
 from app.agent.router import router as chat_router
@@ -18,10 +20,14 @@ from app.core.middleware import BodyLimitMiddleware, SecurityHeadersMiddleware
 from app.features.auth.router import router as auth_router
 from app.features.cart.router import router as cart_router
 from app.features.catalog.router import router as catalog_router
+from app.features.groups.router import router as groups_router
 from app.features.orders.router import router as orders_router
+from app.features.suggestions.router import router as suggestions_router
 from app.features.users.router import router as users_router
 from app.mcp_server.auth import McpAuthMiddleware
 from app.mcp_server.server import build_mcp, mcp_asgi_app
+
+log = logging.getLogger(__name__)
 
 
 class SpaFiles(StaticFiles):
@@ -71,7 +77,16 @@ def create_app() -> FastAPI:
     def health() -> dict:
         return {"ok": True}
 
-    for router in (auth_router, users_router, catalog_router, cart_router, orders_router, chat_router):
+    for router in (
+        auth_router,
+        users_router,
+        catalog_router,
+        cart_router,
+        orders_router,
+        groups_router,
+        suggestions_router,
+        chat_router,
+    ):
         api.include_router(router)
     app.include_router(api)
     app.router.routes.extend(mcp_app.routes)  # adds /mcp
@@ -88,6 +103,13 @@ def create_app() -> FastAPI:
     @app.exception_handler(DataError)
     def bad_data(_: Request, err: DataError):  # for example a null character in a text field
         return _error(400, "invalid_input", "That input contains characters that cannot be stored")
+
+    @app.exception_handler(ProgrammingError)
+    def bad_query(_: Request, err: ProgrammingError):
+        if not isinstance(err.orig, (UndefinedTable, UndefinedColumn)):
+            raise err
+        log.error("The database is older than the code. Run: python -m scripts.setup_db (%s)", err.orig)
+        return _error(503, "database_outdated", "This feature needs a database update. Run the database setup again.")
 
     @app.exception_handler(HTTPException)
     def http_error(_: Request, err: HTTPException):

@@ -9,3 +9,5 @@ export const signup = (email: string, password: string, profile: unknown) =>
 /** Revokes the token on the server, or with everywhere every token of this account. */
 export const revoke = (everywhere = false) => api("/auth/logout", { everywhere });
 export const fetchMe = () => api<User>("/me");
+export const forgotPassword = (email: string) => api<{ message: string }>("/auth/forgot", { email });
+export const resetPassword = (token: string, password: string) => api("/auth/reset", { token, password });

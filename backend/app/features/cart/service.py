@@ -26,17 +26,37 @@ def cart_rows(db: Session, user_id: int) -> list[CartRow]:
     return [(quantity, dish, restaurant) for quantity, dish, restaurant in db.execute(query)]
 
 
+def cart_problem(user: UserView, rows: list[CartRow], extra: Extra = Extra()) -> AppError | None:
+    """What stops this cart from being ordered. The profile or the restaurant may have changed since it was filled."""
+    restaurant = rows[0][2]
+    if any(r.id != restaurant.id for _, _, r in rows):
+        return AppError("mixed_cart", "An order can only come from one restaurant", 409)
+    if restaurant.city != user.city:
+        return AppError(
+            "wrong_city",
+            f"{restaurant.name} delivers in {restaurant.city}, not {user.city}. "
+            f"Clear the cart to order in {user.city}.",
+        )
+    if not is_open(restaurant):
+        return AppError("restaurant_closed", f"{restaurant.name} is closed and cannot take orders", 409)
+    for _, dish, _ in rows:
+        if problem := dish_problem(user, dish, extra):
+            return AppError("unsafe_dish", f"{problem}. Remove it from the cart first.", 422)
+    return None
+
+
 def to_cart_view(user: UserView, rows: list[CartRow]) -> CartView:
     items = [CartLine(dish_id=d.id, name=d.name, quantity=q, price=d.price, line_total=d.price * q) for q, d, _ in rows]
     total = sum(item.line_total for item in items)
     restaurant = rows[0][2] if rows else None
     eta = None
-    if restaurant:
+    if restaurant and restaurant.city == user.city:
         prep = max(d.prep_minutes for _, d, _ in rows)
         eta = delivery.eta_minutes(prep, restaurant.lat, restaurant.lng, user.lat, user.lng)
     warnings = []
     if user.budget and total > user.budget:
         warnings.append(f"Total ₹{total} is above your usual budget of ₹{user.budget}")
+    problem = cart_problem(user, rows) if rows else None
     return CartView(
         restaurant_id=restaurant.id if restaurant else None,
         restaurant_name=restaurant.name if restaurant else None,
@@ -44,6 +64,7 @@ def to_cart_view(user: UserView, rows: list[CartRow]) -> CartView:
         total=total,
         eta_minutes=eta,
         warnings=warnings,
+        problem=problem.message if problem else None,
     )
 
 

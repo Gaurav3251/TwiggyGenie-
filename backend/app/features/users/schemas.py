@@ -1,7 +1,8 @@
-from pydantic import Field
+from pydantic import Field, computed_field
 
 from app.core.schemas import CamelModel
 from app.core.types import Allergen, City, Diet, UniqueAllergens
+from app.features.users.areas import AREAS
 
 
 class ProfileInput(CamelModel):
@@ -23,3 +24,10 @@ class UserView(CamelModel):
     address: str
     lat: float
     lng: float
+
+    @computed_field
+    @property
+    def area(self) -> str:
+        """The preset delivery area, which sets the location used for delivery times."""
+        areas = AREAS[self.city]
+        return min(areas, key=lambda a: abs(a["lat"] - self.lat) + abs(a["lng"] - self.lng))["name"]

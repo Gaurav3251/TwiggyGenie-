@@ -27,7 +27,9 @@ class State(TypedDict, total=False):
     messages: Annotated[list, add_messages]
     allergens: Annotated[list[str], _union]  # stated in chat, remembered for the conversation
     diet: Annotated[str | None, _keep_latest]
+    max_minutes: int  # the latest delivery time the user asked for
     pending: Pending | None
+    hinglish: bool  # the language of the latest message that shows one
 
 
 @dataclass
@@ -37,3 +39,4 @@ class Turn:
     toolbox: Toolbox
     user: UserView
     emit: Callable[[dict], None]
+    memory: str = ""  # past orders and time of day, for the prompt

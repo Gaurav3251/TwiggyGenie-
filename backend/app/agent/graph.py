@@ -11,7 +11,8 @@ from langgraph.runtime import Runtime
 from langgraph.types import interrupt
 
 from app.agent import replies
-from app.agent.constraints import stated_allergens, stated_diet
+from app.agent.constraints import stated_allergens, stated_diet, stated_minutes
+from app.agent.history import human_indexes, only_empty_searches, recent
 from app.agent.prompts import system_prompt
 from app.agent.state import Pending, State, Turn
 from app.integrations.llm.provider import Model
@@ -19,8 +20,7 @@ from app.integrations.mcp_client.toolbox import ToolResult
 
 log = logging.getLogger(__name__)
 
-MAX_MODEL_CALLS_PER_TURN = 6
-HISTORY_TURNS = 5
+MAX_MODEL_CALLS_PER_TURN = 7
 RESTRICTED_TOOLS = ("search_restaurants", "get_menu", "add_to_cart", "preview_order")
 
 
@@ -42,24 +42,19 @@ def _reply(turn: Turn, text: str) -> AIMessage:
 
 
 def _constraints(message: str) -> dict:
-    return {"allergens": stated_allergens(message), "diet": stated_diet(message)}
-
-
-def _human_indexes(messages: list[BaseMessage]) -> list[int]:
-    return [i for i, m in enumerate(messages) if isinstance(m, HumanMessage)]
+    found: dict = {"allergens": stated_allergens(message), "diet": stated_diet(message)}
+    if minutes := stated_minutes(message):
+        found["max_minutes"] = minutes
+    if (hinglish := replies.is_hinglish(message)) is not None:
+        found["hinglish"] = hinglish
+    return found
 
 
 def _last_exchange(messages: list[BaseMessage]) -> tuple[str, str]:
     """The user's latest message and what Genie said just before it."""
-    latest = _human_indexes(messages)[-1]
+    latest = human_indexes(messages)[-1]
     before = (str(m.text) for m in reversed(messages[:latest]) if isinstance(m, AIMessage) and m.text)
     return str(messages[latest].content), next(before, "")
-
-
-def _recent(messages: list[BaseMessage]) -> list[BaseMessage]:
-    """The last few turns, starting at a user message so tool calls stay paired."""
-    starts = _human_indexes(messages)
-    return messages[starts[-HISTORY_TURNS] if len(starts) >= HISTORY_TURNS else 0 :]
 
 
 def build_graph(model: Model, checkpointer: BaseCheckpointSaver):
@@ -70,7 +65,8 @@ def build_graph(model: Model, checkpointer: BaseCheckpointSaver):
         update = _constraints(message)
         if replies.is_track_request(message):
             result = _call_tool(turn, "track_order", {})
-            text = replies.status_reply(result.data) if result.ok else result.data["error"]["message"]
+            hinglish = update.get("hinglish", state.get("hinglish", False))
+            text = replies.status_reply(result.data, hinglish) if result.ok else result.data["error"]["message"]
             return {**update, "messages": [_reply(turn, text)]}
         if replies.is_make_it_n(message) and not turn.toolbox.call("view_cart", {}).data.get("items"):
             return {
@@ -82,15 +78,20 @@ def build_graph(model: Model, checkpointer: BaseCheckpointSaver):
     def agent(state: State, runtime: Runtime[Turn]) -> dict:
         turn = runtime.context
         messages = state["messages"]
-        since_user = messages[_human_indexes(messages)[-1] :]
-        if sum(isinstance(m, AIMessage) for m in since_user) >= MAX_MODEL_CALLS_PER_TURN:
+        since_user = messages[human_indexes(messages)[-1] :]
+        steps = sum(isinstance(m, AIMessage) for m in since_user)
+        if steps >= MAX_MODEL_CALLS_PER_TURN:
             text = "I could not finish that. Could you say it more simply, for example the dish you want?"
             return {"messages": [_reply(turn, text)]}
         cart = turn.toolbox.call("view_cart", {}).data
         # place_order is never offered to the model: only the confirm node calls it.
         tools = [t for t in turn.toolbox.specs if t["name"] != "place_order"]
-        prompt = system_prompt(turn.user, state.get("diet"), state.get("allergens", []), cart)
-        response = model([SystemMessage(prompt), *_recent(messages)], tools)
+        if steps == MAX_MODEL_CALLS_PER_TURN - 1 or only_empty_searches(since_user):
+            tools = []  # time to answer with what has been found
+        prompt = system_prompt(turn.user, state.get("diet"), state.get("allergens", []), cart, turn.memory)
+        response = model(
+            [SystemMessage(prompt), *recent(messages)], tools, lambda text: turn.emit({"type": "delta", "text": text})
+        )
         if not response.tool_calls:
             turn.emit({"type": "message", "text": str(response.text)})
         return {"messages": [response]}
@@ -135,7 +136,9 @@ def build_graph(model: Model, checkpointer: BaseCheckpointSaver):
             messages.append(ToolMessage(content=content, tool_call_id=call["id"], name=name))
 
         if preview:
-            messages.append(_reply(turn, replies.preview_reply(preview)))
+            messages.append(
+                _reply(turn, replies.preview_reply(preview, state.get("hinglish", False), state.get("max_minutes")))
+            )
             turn.emit(
                 {
                     "type": "awaiting_confirmation",
@@ -151,9 +154,10 @@ def build_graph(model: Model, checkpointer: BaseCheckpointSaver):
         turn = runtime.context
         pending = state["pending"]
         said = HumanMessage(message)
+        hinglish = state.get("hinglish", False)
 
         if replies.is_no(message):
-            text = "Okay, I have not ordered anything. Your cart is saved."
+            text = replies.declined_reply(hinglish)
             return {"pending": None, "messages": [said, _reply(turn, text)]}
         if not replies.is_yes(message):
             return {"pending": None, "messages": [said], **_constraints(message)}
@@ -162,7 +166,7 @@ def build_graph(model: Model, checkpointer: BaseCheckpointSaver):
             turn.emit({"type": "awaiting_confirmation", "total": pending["total"], "large": True})
             return {
                 "pending": {**pending, "asked_twice": True},
-                "messages": [said, _reply(turn, replies.large_order_reply(pending["total"]))],
+                "messages": [said, _reply(turn, replies.large_order_reply(pending["total"], hinglish))],
             }
         args = {"confirmation_id": pending["confirmation_id"]}
         if pending["large"]:
@@ -172,7 +176,7 @@ def build_graph(model: Model, checkpointer: BaseCheckpointSaver):
             text = f"I could not place it: {result.data['error']['message']}"
             return {"pending": None, "messages": [said, _reply(turn, text)]}
         turn.emit({"type": "order_placed", "orderId": result.data["orderId"]})
-        return {"pending": None, "messages": [said, _reply(turn, replies.order_reply(result.data))]}
+        return {"pending": None, "messages": [said, _reply(turn, replies.order_reply(result.data, hinglish))]}
 
     def after_confirm(state: State) -> str:
         if state.get("pending"):  # ask again

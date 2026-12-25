@@ -58,6 +58,27 @@ def test_profile_change_applies_to_the_cart_rules(base, new_user):
     assert code(box.call("add_to_cart", {"dish_id": chicken["dish_id"]})) == "unsafe_dish"
 
 
+def test_a_cart_from_another_city_is_explained_and_cannot_be_ordered(base, new_user):
+    box, _, token = new_user("nonveg", city="Pune")
+    box.call("add_to_cart", {"dish_id": first_dish(box)["dish_id"], "quantity": 1})
+    before = box.call("preview_order", {}).data
+    assert before["cart"]["problem"] is None and before["cart"]["etaMinutes"] < 120
+
+    def move(city):
+        profile = {"diet": "nonveg", "allergens": [], "city": city}
+        httpx.put(f"{base}/api/me", json=profile, headers=bearer(token)).raise_for_status()
+        return httpx.get(f"{base}/api/cart", headers=bearer(token)).json()
+
+    cart = move("Bengaluru")
+    assert cart["etaMinutes"] is None and "delivers in Pune, not Bengaluru" in cart["problem"]
+    assert len(cart["items"]) == 1
+    assert code(box.call("preview_order", {})) == "wrong_city"
+    assert code(box.call("place_order", {"confirmation_id": before["confirmation_id"]})) == "wrong_city"
+
+    back = move("Pune")
+    assert back["problem"] is None and back["etaMinutes"] == before["cart"]["etaMinutes"]
+
+
 def test_users_cannot_see_or_change_each_other(base, new_user):
     owner, _, owner_token = new_user()
     other, _, other_token = new_user()

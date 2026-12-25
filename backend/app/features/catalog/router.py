@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.features.auth.dependencies import current_user
 from app.features.catalog import service
-from app.features.catalog.schemas import MenuView, SearchInput, SearchResult
+from app.features.catalog.schemas import BrowseInput, MenuView, SearchResult
 from app.features.users.schemas import UserView
 
 router = APIRouter(prefix="/restaurants", tags=["catalog"])
@@ -14,11 +14,11 @@ router = APIRouter(prefix="/restaurants", tags=["catalog"])
 
 @router.get("")
 def search(
-    query: Annotated[SearchInput, Query()],
+    query: Annotated[BrowseInput, Query()],
     user: UserView = Depends(current_user),
     db: Session = Depends(get_db),
 ) -> SearchResult:
-    return service.search(db, user, query)
+    return service.search(db, user, query, query.limit)
 
 
 @router.get("/{restaurant_id}/menu")

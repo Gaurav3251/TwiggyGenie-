@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.agent.checkpoints import get_checkpointer
 from app.agent.graph import build_graph
+from app.agent.memory import remember
 from app.agent.runner import run_turn
 from app.agent.state import Turn
 from app.agent.usage import count_message
@@ -59,13 +60,14 @@ def chat(
 ) -> StreamingResponse:
     count_message(db, user.id, client_ip(request))
     token = bearer_token(authorization)
+    memory = remember(db, user)
     events: queue.Queue[dict | None] = queue.Queue()
 
     def work() -> None:
         try:
             with connect(get_settings().mcp_endpoint, token) as toolbox:
                 # The user id is part of the thread id, so nobody can resume another user's conversation.
-                run_turn(_graph(), f"{user.id}:{body.threadId}", body.message, Turn(toolbox, user, events.put))
+                run_turn(_graph(), f"{user.id}:{body.threadId}", body.message, Turn(toolbox, user, events.put, memory))
         except AppError as err:
             events.put({"type": "error", "message": err.message})
         except Exception:

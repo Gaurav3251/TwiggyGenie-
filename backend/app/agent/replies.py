@@ -4,16 +4,35 @@ import re
 
 from app.core.types import LARGE_ORDER_LIMIT
 
+# Common Hindi words that are not also English words.
+_HINDI = re.compile(
+    r"\b(hai|hain|mujhe|mera|meri|mere|chahiye|karo|kar ?do|karna|kya|kuch|aur|bhi|nahi|haan|wala|wali|khana|accha"
+    r"|achha|teekha|sasta|jaldi|dikhao|batao|lao|dedo|de do|mangwa\w*|kahan|yaar|bhai|thoda|zyada|iske|sath|theek)\b"
+    r"|[\u0900-\u097f]"
+)
+
 YES = re.compile(
     r"^(yes|yep|yeah|y|ok|okay|sure|confirm|confirmed|haan|haan ji|ha|go ahead|do it"
-    r"|place it|place order|place the order)"
+    r"|place it|place order|place the order|ji haan|haan kar ?do|kar ?do|theek hai|thik hai"
+    r"|order kar ?do|\u0939\u093e\u0901)"
     r"( (please|confirm|go ahead|place it|place order|place the order))?$"
 )
-NO = re.compile(r"^(no|nope|nahi|cancel|stop|not now|don'?t|no thanks|no thank you|don'?t order)$")
+NO = re.compile(
+    r"^(no|nope|nahi|cancel|stop|not now|don'?t|no thanks|no thank you|don'?t order"
+    r"|nahi ji|mat karo|rehne do|abhi nahi|\u0928\u0939\u0940\u0902)$"
+)
 
 
 def _clean(text: str) -> str:
     return re.sub(r"\s+", " ", re.sub(r"[.!,]+", " ", text.strip().lower())).strip()
+
+
+def is_hinglish(text: str) -> bool | None:
+    """None when the message is too short to tell, such as "ok" or "2"."""
+    cleaned = _clean(text)
+    if _HINDI.search(cleaned):
+        return True
+    return False if len(cleaned.split()) >= 3 else None
 
 
 def is_yes(text: str) -> bool:
@@ -27,7 +46,11 @@ def is_no(text: str) -> bool:
 
 def is_track_request(text: str) -> bool:
     return bool(
-        re.match(r"^(track( my)?( (order|food))?|where(s| is|'s) my (order|food)|(my )?order status)\??$", _clean(text))
+        re.match(
+            r"^(track( my)?( (order|food))?|where(s| is|'s) my (order|food)|(my )?order status"
+            r"|(mera |mere )?(order|khana) (kahan|kidhar|kaha) (hai|h|pahucha|tak pahucha))\??$",
+            _clean(text),
+        )
     )
 
 
@@ -66,29 +89,53 @@ def is_make_it_n(text: str) -> bool:
     return bool(re.match(r"^make (it|that) (\d+|one|two|three|four|five)( please)?$", _clean(text)))
 
 
-def preview_reply(preview: dict) -> str:
+def preview_reply(preview: dict, hinglish: bool = False, max_minutes: int | None = None) -> str:
     cart = preview["cart"]
-    lines = [f"Here is your order from {cart['restaurantName']}:"]
-    lines += [f"• {i['quantity']} × {i['name']} — ₹{i['lineTotal']}" for i in cart["items"]]
+    late = max_minutes is not None and cart["etaMinutes"] > max_minutes
+    items = [f"• {i['quantity']} × {i['name']} — ₹{i['lineTotal']}" for i in cart["items"]]
+    large = preview["requires_large_order_confirmation"]
+    if hinglish:
+        lines = [f"{cart['restaurantName']} se aapka order:", *items]
+        lines.append(f"Total: ₹{cart['total']} · lagbhag {cart['etaMinutes']} minute, {preview['delivery_address']}")
+        if late:
+            lines.append(f"Dhyan dein: yeh aapke {max_minutes} minute se zyada lega.")
+        lines += cart["warnings"]
+        if large:
+            lines.append(f"Yeh ₹{LARGE_ORDER_LIMIT} se zyada hai, isliye main do baar poochunga.")
+        lines.append('Order karne ke liye "haan" likhiye, rokne ke liye "nahi", ya bataiye kya badalna hai.')
+        return "\n".join(lines)
+    lines = [f"Here is your order from {cart['restaurantName']}:", *items]
     lines.append(f"Total: ₹{cart['total']} · about {cart['etaMinutes']} minutes to {preview['delivery_address']}")
+    if late:
+        lines.append(f"Please note: that is longer than the {max_minutes} minutes you asked for.")
     lines += cart["warnings"]
-    if preview["requires_large_order_confirmation"]:
+    if large:
         lines.append(f"This is above ₹{LARGE_ORDER_LIMIT}, so I will ask you twice.")
     lines.append('Reply "yes" to place it, "no" to hold, or tell me what to change.')
     return "\n".join(lines)
 
 
-def large_order_reply(total: int) -> str:
+def declined_reply(hinglish: bool = False) -> str:
+    if hinglish:
+        return "Theek hai, maine kuch order nahi kiya. Aapka cart saved hai."
+    return "Okay, I have not ordered anything. Your cart is saved."
+
+
+def large_order_reply(total: int, hinglish: bool = False) -> str:
+    if hinglish:
+        return f'Ek baar aur pakka kar dijiye: yeh order ₹{total} ka hai. Place karne ke liye phir se "haan" likhiye.'
     return f'Just to be sure: this order is ₹{total}, above ₹{LARGE_ORDER_LIMIT}. Reply "yes" once more to place it.'
 
 
-def order_reply(order: dict) -> str:
-    return (
-        f"Order {order['orderId']} placed with {order['restaurantName']}: ₹{order['total']}, "
-        f"arriving in about {order['etaMinutes']} minutes."
-    )
+def order_reply(order: dict, hinglish: bool = False) -> str:
+    name, total, eta = order["restaurantName"], order["total"], order["etaMinutes"]
+    if hinglish:
+        return f"Order {order['orderId']} ho gaya! {name}, ₹{total}, lagbhag {eta} minute mein pahunchega."
+    return f"Order {order['orderId']} placed with {name}: ₹{total}, arriving in about {eta} minutes."
 
 
-def status_reply(order: dict) -> str:
+def status_reply(order: dict, hinglish: bool = False) -> str:
     status = order["status"].replace("_", " ").lower()
+    if hinglish:
+        return f"{order['restaurantName']} ka order {order['orderId']} abhi: {status} (₹{order['total']})."
     return f"Order {order['orderId']} from {order['restaurantName']} is {status} (₹{order['total']})."
