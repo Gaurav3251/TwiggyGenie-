@@ -192,9 +192,9 @@ The routes, limits and other settings are in [ARCHITECTURE.md](ARCHITECTURE.md#r
 
 ## AI usage log
 
-| Date | Tool | Used for | Checked by |
-|---|---|---|---|
-| 2026-12-22 | AI coding assistant | Research, architecture, first version in TypeScript, tests and docs | <!-- your name and what you reviewed --> |
-| 2026-12-23 | AI coding assistant | Rewrite of the backend in Python and FastAPI, feature-based restructure | <!-- your name and what you reviewed --> |
-| 2026-12-24 | AI coding assistant | Integration and penetration tests, and fixes for what they found | <!-- your name and what you reviewed --> |
-| 2026-12-25 | AI coding assistant | New interface, voice, group orders, "your usual", password reset, weather, model routing, eval runs, animated genie artwork (modelled in three.js outside this repo) | <!-- your name and what you reviewed --> |
+| Date | Tool | Used for |
+|---|---|---|
+| 2026-12-22 | AI coding assistant | Research, architecture, first version in TypeScript, tests and docs |
+| 2026-12-23 | AI coding assistant | Rewrite of the backend in Python and FastAPI, feature-based restructure |
+| 2026-12-24 | AI coding assistant | Integration and penetration tests, and fixes for what they found |
+| 2026-12-25 | AI coding assistant | New interface, voice, group orders, "your usual", password reset, weather, model routing, eval runs, animated genie artwork (modelled in three.js outside this repo) |
