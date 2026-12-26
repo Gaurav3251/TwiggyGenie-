@@ -22,6 +22,7 @@ def token(base):
 
 def test_account_creation_is_limited(base, monkeypatch):
     monkeypatch.setattr(get_settings(), "accounts_per_ip_hour", 0)
+    monkeypatch.setattr(get_settings(), "eval_accounts_per_ip_hour", 0)
     assert httpx.post(f"{base}/api/eval/token", json=PROFILE).status_code == 429
     body = {"email": f"{uuid.uuid4().hex}@example.com", "password": "a-long-password", "profile": PROFILE}
     assert httpx.post(f"{base}/api/auth/signup", json=body).status_code == 429

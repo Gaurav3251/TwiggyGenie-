@@ -19,11 +19,11 @@ router = APIRouter(tags=["auth"])
 log = logging.getLogger(__name__)
 
 
-def _count_new_account(db: Session, request: Request) -> None:
+def _count_new_account(db: Session, request: Request, kind: str, limit: int) -> None:
     limits.hit(
         db,
-        f"account:{client_ip(request)}",
-        get_settings().accounts_per_ip_hour,
+        f"{kind}:{client_ip(request)}",
+        limit,
         limits.HOUR,
         "Too many new accounts from your network. Try again later.",
     )
@@ -31,7 +31,7 @@ def _count_new_account(db: Session, request: Request) -> None:
 
 @router.post("/auth/signup", status_code=201)
 def signup(body: Signup, request: Request, db: Session = Depends(get_db)) -> SessionView:
-    _count_new_account(db, request)
+    _count_new_account(db, request, "account", get_settings().accounts_per_ip_hour)
     user = service.create_user(db, body.email, body.password, body.profile)
     return SessionView(token=service.issue_token(db, user.id), user=user)
 
@@ -93,5 +93,5 @@ def reset(body: ResetInput, db: Session = Depends(get_db)) -> None:
 @router.post("/eval/token")
 def eval_token(profile: ProfileInput, request: Request, db: Session = Depends(get_db)) -> TokenView:
     """Required by the hackathon tests."""
-    _count_new_account(db, request)
+    _count_new_account(db, request, "eval", get_settings().eval_accounts_per_ip_hour)
     return TokenView(token=service.create_eval_user(db, profile))

@@ -12,7 +12,7 @@ from langgraph.types import interrupt
 
 from app.agent import replies
 from app.agent.constraints import stated_allergens, stated_diet, stated_minutes
-from app.agent.history import human_indexes, only_empty_searches, recent
+from app.agent.history import cart_needs_preview, human_indexes, only_empty_searches, recent
 from app.agent.prompts import system_prompt
 from app.agent.state import Pending, State, Turn
 from app.integrations.llm.provider import Model
@@ -89,9 +89,18 @@ def build_graph(model: Model, checkpointer: BaseCheckpointSaver):
         if steps == MAX_MODEL_CALLS_PER_TURN - 1 or only_empty_searches(since_user):
             tools = []  # time to answer with what has been found
         prompt = system_prompt(turn.user, state.get("diet"), state.get("allergens", []), cart, turn.memory)
-        response = model(
-            [SystemMessage(prompt), *recent(messages)], tools, lambda text: turn.emit({"type": "delta", "text": text})
-        )
+        # A changed cart is always shown as a real preview, never as a summary the model wrote itself.
+        preview_due = bool(cart.get("items")) and cart_needs_preview(since_user)
+
+        def stream(text: str) -> None:
+            if not preview_due:
+                turn.emit({"type": "delta", "text": text})
+
+        response = model([SystemMessage(prompt), *recent(messages)], tools, stream)
+        if preview_due and not response.tool_calls:
+            return {
+                "messages": [AIMessage("", tool_calls=[{"name": "preview_order", "args": {}, "id": str(uuid.uuid4())}])]
+            }
         if not response.tool_calls:
             turn.emit({"type": "message", "text": str(response.text)})
         return {"messages": [response]}

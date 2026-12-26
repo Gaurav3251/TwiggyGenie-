@@ -42,6 +42,14 @@ def only_empty_searches(this_turn: list[BaseMessage]) -> bool:
     return len(searches) >= EMPTY_SEARCHES and not any(json.loads(str(m.content)).get("results") for m in searches)
 
 
+def cart_needs_preview(this_turn: list[BaseMessage]) -> bool:
+    """True when the cart changed in this turn and no preview was tried after that."""
+    results = [m for m in this_turn if isinstance(m, ToolMessage) and m.name in ("add_to_cart", "preview_order")]
+    if not results or results[-1].name == "preview_order":
+        return False
+    return any("error" not in json.loads(str(m.content)) for m in results if m.name == "add_to_cart")
+
+
 def recent(messages: list[BaseMessage]) -> list[BaseMessage]:
     """The last few turns, starting at a user message so tool calls stay paired. Only this turn is in full detail."""
     starts = human_indexes(messages)

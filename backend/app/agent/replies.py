@@ -12,12 +12,21 @@ _HINDI = re.compile(
     r"|[\u0900-\u097f]"
 )
 
-YES = re.compile(
-    r"^(yes|yep|yeah|y|ok|okay|sure|confirm|confirmed|haan|haan ji|ha|go ahead|do it"
-    r"|place it|place order|place the order|ji haan|haan kar ?do|kar ?do|theek hai|thik hai"
-    r"|order kar ?do|\u0939\u093e\u0901)"
-    r"( (please|confirm|go ahead|place it|place order|place the order))?$"
+# A yes is made only of words that agree. Any other word, such as "but", "two" or "less", makes it an edit.
+_AGREE = (
+    r"yes|yep|yeah|yup|ya|y|ok|okay|sure|of course|absolutely|definitely|confirm|confirmed|go ahead|go for it|do it"
+    r"|place (?:it|order|the order|my order|this order)|order (?:it|now|this)|haan|haa|ha|ji haan|bilkul"
+    r"|theek hai|thik hai|kar ?do|kar dijiye|order kar ?do|order kar dijiye|mangwa do|\u0939\u093e\u0901"
 )
+_POLITE = (
+    r"please|thanks|thank you|now|ji|bhai|yaar|i|i do|i'm sure|i am sure|i want it|sounds good|looks good|perfect"
+    r"|(?:for )?(?:the|this|my) (?:large )?order"
+)
+YES = re.compile(
+    r"^(?!ha ha\b|(?:ok|okay|theek hai|thik hai) (?:thanks|thank you)$)"  # laughter, or only polite
+    rf"(?:(?:{_POLITE}) )*(?:{_AGREE})(?: (?:{_AGREE}|{_POLITE}))*$"
+)
+_THUMBS_UP = re.compile("[\U0001f44d\u2705\U0001f44c][\U0001f3fb-\U0001f3ff]?\ufe0f?")
 NO = re.compile(
     r"^(no|nope|nahi|cancel|stop|not now|don'?t|no thanks|no thank you|don'?t order"
     r"|nahi ji|mat karo|rehne do|abhi nahi|\u0928\u0939\u0940\u0902)$"
@@ -38,7 +47,7 @@ def is_hinglish(text: str) -> bool | None:
 
 def is_yes(text: str) -> bool:
     """Only a plain yes counts. "yes but make it two" is an edit, not a yes."""
-    return bool(YES.match(_clean(text)))
+    return bool(YES.match(_clean(_THUMBS_UP.sub(" yes ", text).replace("\u2019", "'"))))
 
 
 def is_no(text: str) -> bool:

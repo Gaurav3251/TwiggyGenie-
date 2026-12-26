@@ -75,12 +75,16 @@ def build_mcp() -> MCPServer:
     def search_restaurants(
         ctx: Context,
         query: Annotated[
-            str | None, Field(description="Dish or restaurant name, or several dishes, e.g. 'biryani' or 'paneer dal'")
+            str | None,
+            Field(
+                max_length=80, description="Dish or restaurant name, or several dishes, e.g. 'biryani' or 'paneer dal'"
+            ),
         ] = None,
         cuisine: Annotated[
             str | None,
             Field(
-                description="Biryani, Chinese, Desserts, Healthy, North Indian, Seafood, South Indian or Street Food"
+                max_length=40,
+                description="Biryani, Chinese, Desserts, Healthy, North Indian, Seafood, South Indian or Street Food",
             ),
         ] = None,
         veg_only: bool | None = None,
@@ -112,7 +116,8 @@ def build_mcp() -> MCPServer:
         ctx: Context,
         restaurant_id: str,
         query: Annotated[
-            str | None, Field(description="Only dishes matching these words, e.g. 'paneer'. Omit for the full menu")
+            str | None,
+            Field(description="Only dishes matching these words, e.g. 'paneer'. Omit for the full menu"),
         ] = None,
         diet: StricterDiet = None,
         exclude_allergens: ExtraAllergens = None,

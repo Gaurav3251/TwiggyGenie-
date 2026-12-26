@@ -169,7 +169,7 @@ All routes are under `/api` and need the bearer token, except health, areas, aut
 ## Settings and limits
 
 - Restaurants with `is_open: false` never take orders. Set `ENFORCE_OPEN_HOURS=true` to also check `open_hours` (IST).
-- Each network can create 60 accounts an hour and try a password 10 times per account in 15 minutes.
+- Each network can create 60 accounts and 300 test users an hour and try a password 10 times per account in 15 minutes.
 - All limits are settings (see `backend/app/core/config.py`), for example `CHAT_MESSAGES_TOTAL_DAY`.
 - Weather comes from [Open-Meteo](https://open-meteo.com/) (free for non-commercial use, no key, CC BY 4.0). It is read live for the chosen delivery area and kept for 15 minutes. Only that area's preset coordinates are sent, never the address. Turn it off with `USE_WEATHER=false`.
 - Voice input: the browser records up to 20 seconds and stops after a pause. The server passes the recording to Whisper on Groq (`GROQ_API_KEY`, free tier) and stores nothing. Limits: 40 recordings a day per user, 180 in total. Without a key or quota, the browser's own engine takes over; Chrome and Edge may then send the audio to Google or Microsoft.

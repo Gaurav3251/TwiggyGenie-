@@ -168,5 +168,8 @@ def add_item(db: Session, code: str, item: AddGroupItem) -> AddedItem:
 
 def remove_item(db: Session, code: str, item_id: int, key: str) -> None:
     _active(db, code)
-    db.execute(delete(GroupItem).where(GroupItem.group_code == code, GroupItem.id == item_id, GroupItem.key == key))
+    mine = (GroupItem.group_code == code, GroupItem.id == item_id, GroupItem.key == key)
+    removed = db.scalar(delete(GroupItem).where(*mine).returning(GroupItem.id))
     db.commit()
+    if not removed:
+        raise AppError("not_found", "That item is no longer in the order", 404)

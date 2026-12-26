@@ -13,6 +13,7 @@ from sqlalchemy.exc import DataError, ProgrammingError
 from starlette.exceptions import HTTPException
 
 from app.agent.router import router as chat_router
+from app.agent.router import warm_up
 from app.core.config import ROOT, get_settings
 from app.core.errors import AppError
 from app.core.logging import configure_logging
@@ -56,6 +57,7 @@ def create_app() -> FastAPI:
     @asynccontextmanager
     async def lifespan(_: FastAPI):
         async with mcp.session_manager.run():
+            warm_up()
             yield
 
     docs = get_settings().api_docs and not get_settings().vercel
@@ -99,7 +101,13 @@ def create_app() -> FastAPI:
 
     @app.exception_handler(RequestValidationError)
     def invalid(_: Request, err: RequestValidationError):
-        details = "; ".join(f"{'.'.join(str(p) for p in e['loc'][1:])}: {e['msg']}" for e in err.errors())
+        def explain(e: dict) -> str:
+            if own := e.get("ctx", {}).get("error"):  # our own message, already a full sentence
+                return str(own)
+            field = ".".join(str(p) for p in e["loc"][1:])
+            return f"{field}: {e['msg']}" if field else e["msg"]
+
+        details = "; ".join(explain(e) for e in err.errors())
         return _error(400, "invalid_input", details)
 
     @app.exception_handler(DataError)

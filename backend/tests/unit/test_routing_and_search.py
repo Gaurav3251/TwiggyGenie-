@@ -87,7 +87,7 @@ def test_waits_for_quota_only_when_it_returns_soon():
         ("429 Please try again in 1m2.5s", 63.5),
         ("429 quota GenerateRequestsPerDayPerProject retry in 3s", 3600),
         ("429 slow down", 60),
-        ("500 broken", 15),
+        ("500 broken", 60),
     ],
 )
 def test_rest_time(error, seconds):

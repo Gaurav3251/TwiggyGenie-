@@ -25,7 +25,8 @@ Model = Callable[[list[BaseMessage], list[dict], Callable[[str], None]], AIMessa
 HARD_TURN_STEPS = 3  # model calls in one turn before the stronger model takes over
 LONGEST_WAIT = 20  # seconds a user waits for quota to return when every model is resting
 QUOTA_REST = 60
-ERROR_REST = 15
+ERROR_REST = 60
+MODEL_TIMEOUT = 12  # seconds; a stuck model must not hold up the reply, the next one takes over
 
 
 @dataclass
@@ -42,11 +43,13 @@ def _create(name: str) -> Any | None:
     if provider == "gemini" and settings.gemini_api_key:
         from langchain_google_genai import ChatGoogleGenerativeAI
 
-        return ChatGoogleGenerativeAI(model=model, google_api_key=settings.gemini_api_key, max_retries=1, timeout=30)
+        return ChatGoogleGenerativeAI(
+            model=model, google_api_key=settings.gemini_api_key, max_retries=1, timeout=MODEL_TIMEOUT
+        )
     if provider == "groq" and settings.groq_api_key:
         from langchain_groq import ChatGroq
 
-        return ChatGroq(model=model, api_key=settings.groq_api_key, temperature=0, max_retries=0, timeout=30)
+        return ChatGroq(model=model, api_key=settings.groq_api_key, temperature=0, max_retries=0, timeout=MODEL_TIMEOUT)
     if provider not in ("gemini", "groq"):
         raise ValueError(f"Unknown provider in model name: {name}")
     return None

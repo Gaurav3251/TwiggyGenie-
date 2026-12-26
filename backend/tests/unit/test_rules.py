@@ -42,12 +42,26 @@ def test_order_lifecycle():
     assert not can_cancel("OUT_FOR_DELIVERY")
 
 
-@pytest.mark.parametrize("text", ["yes", "Yes!", "yes, place it", "haan", "ok"])
+@pytest.mark.parametrize(
+    "text",
+    [
+        *("yes", "Yes!", "yes, place it", "haan", "ok", "yup", "yeah sure", "order it", "yes thanks", "👍", "yes 👍🏽"),
+        *("yes, I confirm", "I confirm", "yes, I confirm the large order", "Yes, I’m sure", "ok, place the order now"),
+        *("haan bhai", "haan ji, order kar do", "ji haan"),
+    ],
+)
 def test_yes(text):
     assert is_yes(text)
 
 
-@pytest.mark.parametrize("text", ["yes but make it two", "no", "maybe", "add one more"])
+@pytest.mark.parametrize(
+    "text",
+    [
+        *("yes but make it two", "no", "maybe", "add one more", "ok no", "yes?", "ok wait", "yes, the large one", ""),
+        *("order two", "order it with less spice", "confirm the address first", "ha ha", "ok thanks", "please", "now"),
+        *("don't place the order", "do not order it", "haan par do kar do", "yes and add a coke", "👎", "the order"),
+    ],
+)
 def test_not_yes(text):
     assert not is_yes(text)
 

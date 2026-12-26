@@ -50,6 +50,11 @@ def _graph():
     return build_graph(default_model(), get_checkpointer())
 
 
+def warm_up() -> None:
+    """Loads the model libraries in the background when the server starts, so the first message does not wait."""
+    threading.Thread(target=_graph, daemon=True).start()
+
+
 @router.post("/chat")
 def chat(
     body: ChatInput,

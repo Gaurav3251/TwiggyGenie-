@@ -5,7 +5,7 @@ import uuid
 
 import httpx
 import pytest
-from helpers import agent, bearer, call, first_dish
+from helpers import agent, bearer, call, first_dish, placed
 from langchain_core.messages import AIMessage
 
 from app.agent.memory import remember
@@ -102,7 +102,8 @@ def test_group_limits_and_removal(group):
     codes = [httpx.post(f"{url}/items", json={"guest": "A", "dishId": dish, "quantity": 10}) for _ in range(6)]
     assert [r.status_code for r in codes] == [201] * 5 + [400]
     mine = codes[0].json()
-    httpx.delete(f"{url}/items/{mine['id']}", headers={"X-Item-Key": "wrong"})
+    refused = httpx.delete(f"{url}/items/{mine['id']}", headers={"X-Item-Key": "wrong"})
+    assert refused.status_code == 404
     assert len(httpx.get(url).json()["items"]) == 5
     httpx.delete(f"{url}/items/{mine['id']}", headers={"X-Item-Key": mine["key"]})
     assert len(httpx.get(url).json()["items"]) == 4
@@ -179,3 +180,31 @@ def test_a_busy_assistant_says_so(base, new_user):
 
     with pytest.raises(AppError, match="busy"), connect(f"{base}/mcp", token) as own_box:
         agent(own_box, user, busy)[1]("order idli")
+
+
+def test_a_changed_cart_always_gets_a_real_preview(new_user):
+    """Even when the model writes its own summary instead of calling preview_order."""
+    box, user, *_ = new_user("veg")
+    dish = box.call("search_restaurants", {}).data["results"][0]["dishes"][0]["dish_id"]
+
+    def model(messages, tools):
+        if messages[-1].type == "human":
+            return call("add_to_cart", {"dish_id": dish})
+        return AIMessage('Here is your order. Reply "yes" to place it.')
+
+    events, say = agent(box, user, model)
+    say("add that dish")
+    assert [e["name"] for e in events if e["type"] == "tool_start"] == ["add_to_cart", "preview_order"]
+    assert [e["type"] for e in events].count("message") == 1 and events[-1]["type"] == "awaiting_confirmation"
+    say("yes, I confirm")
+    assert placed(events) == 1
+
+
+def test_messages_people_can_read(new_user, base):
+    profile = {"diet": "veg", "allergens": [], "city": "Pune"}
+    body = {"email": "someone@example.com", "password": "password123", "profile": profile}
+    error = httpx.post(f"{base}/api/auth/signup", json=body).json()["error"]
+    assert error["message"] == "That password is too easy to guess"
+    box, *_ = new_user("veg")
+    long = box.call("search_restaurants", {"query": "x" * 200})
+    assert not long.ok and "at most 80 characters" in long.data["error"]["message"]
