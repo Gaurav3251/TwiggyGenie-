@@ -4,6 +4,8 @@ from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 MAX_BODY_BYTES = 64 * 1024  # the largest real request is a short chat message or a profile
+MAX_AUDIO_BYTES = 1024 * 1024  # a recording of 20 seconds
+AUDIO_PATH = "/api/voice"
 
 _STRICT_CSP = "default-src 'none'; frame-ancestors 'none'"
 _WEB_CSP = (
@@ -28,13 +30,14 @@ class BodyLimitMiddleware:
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
+        limit = MAX_AUDIO_BYTES if scope["path"] == AUDIO_PATH else self.limit
         messages: list[Message] = []
         size = 0
         while True:
             message = await receive()
             messages.append(message)
             size += len(message.get("body", b""))
-            if size > self.limit:
+            if size > limit:
                 response = JSONResponse(
                     {"error": {"code": "too_large", "message": "The request is too large"}}, status_code=413
                 )

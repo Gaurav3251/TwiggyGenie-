@@ -112,3 +112,13 @@ def test_agent_cannot_empty_the_cart_on_its_own(new_user):
     assert box.call("view_cart", {}).data["restaurantId"] == mine
     say("replace my cart")
     assert box.call("view_cart", {}).data["restaurantId"] != mine
+
+
+def test_voice_needs_a_login_and_has_a_daily_limit(base, monkeypatch):
+    audio = {"content": b"sound", "headers": {"content-type": "audio/webm"}}
+    assert httpx.post(f"{base}/api/voice", **audio).status_code == 401
+    audio["headers"] |= bearer(token(base))
+    monkeypatch.setattr("app.features.voice.router.transcribe", lambda *_: "one dosa")
+    monkeypatch.setattr(get_settings(), "voice_per_user_day", 1)
+    assert httpx.post(f"{base}/api/voice", **audio).json() == {"text": "one dosa"}
+    assert httpx.post(f"{base}/api/voice", **audio).status_code == 429

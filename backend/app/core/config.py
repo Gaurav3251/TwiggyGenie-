@@ -31,6 +31,10 @@ class Settings(BaseSettings):
     login_attempts_per_ip: int = 60  # in 15 minutes
     guest_items_per_ip_hour: int = 60
     reset_emails_per_ip_hour: int = 10
+    # Voice input: Whisper on Groq, tried in this order. The browser's own engine takes over when it is unavailable.
+    speech_models: str = "whisper-large-v3,whisper-large-v3-turbo"
+    voice_per_user_day: int = 40
+    voice_total_day: int = 180
     # Password reset emails. Any SMTP account works; without one the feature is off.
     smtp_host: str = ""
     smtp_port: int = 587

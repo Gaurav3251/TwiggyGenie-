@@ -2,6 +2,7 @@
 
 import re
 
+from app.agent.hindi import romanise
 from app.core.types import LARGE_ORDER_LIMIT
 
 # Common Hindi words that are not also English words.
@@ -24,13 +25,13 @@ NO = re.compile(
 
 
 def _clean(text: str) -> str:
-    return re.sub(r"\s+", " ", re.sub(r"[.!,]+", " ", text.strip().lower())).strip()
+    return re.sub(r"\s+", " ", re.sub(r"[.!,]+", " ", romanise(text).strip().lower())).strip()
 
 
 def is_hinglish(text: str) -> bool | None:
     """None when the message is too short to tell, such as "ok" or "2"."""
     cleaned = _clean(text)
-    if _HINDI.search(cleaned):
+    if _HINDI.search(cleaned) or _HINDI.search(text):
         return True
     return False if len(cleaned.split()) >= 3 else None
 
@@ -62,7 +63,7 @@ _REPLACE = (
 
 
 def _clauses(text: str) -> list[str]:
-    return re.split(r"[.,;!?]|\bbut\b", text.lower().replace("\u2019", "'"))
+    return re.split(r"[.,;!?]|\bbut\b", romanise(text).lower().replace("\u2019", "'"))
 
 
 def wants_cancel_order(text: str) -> bool:

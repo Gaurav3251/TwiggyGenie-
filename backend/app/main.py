@@ -24,6 +24,7 @@ from app.features.groups.router import router as groups_router
 from app.features.orders.router import router as orders_router
 from app.features.suggestions.router import router as suggestions_router
 from app.features.users.router import router as users_router
+from app.features.voice.router import router as voice_router
 from app.mcp_server.auth import McpAuthMiddleware
 from app.mcp_server.server import build_mcp, mcp_asgi_app
 
@@ -85,6 +86,7 @@ def create_app() -> FastAPI:
         orders_router,
         groups_router,
         suggestions_router,
+        voice_router,
         chat_router,
     ):
         api.include_router(router)
