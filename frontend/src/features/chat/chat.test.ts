@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { applyEvent } from "./reduce";
 import { describe as explain } from "./trace";
 import type { ChatEvent, ChatItem } from "./types";
-import { spoken } from "./voice";
+import { pauseDetector } from "./recorder";
+import { pickVoice, spoken } from "./voice";
 
 const play = (events: ChatEvent[]) => {
   let n = 0;
@@ -47,4 +48,42 @@ describe("tool trace", () => {
 
 it("reads prices and lists naturally", () => {
   expect(spoken("• 2 × **Dosa** ₹544")).toBe(" 2 Dosa 544 rupees");
+});
+
+describe("read aloud", () => {
+  const voices = [
+    { name: "Microsoft Zira", lang: "en-US" },
+    { name: "Microsoft Heera", lang: "en-IN" },
+    { name: "Microsoft Neerja Online (Natural)", lang: "en-IN" },
+    { name: "Google हिन्दी", lang: "hi_IN" },
+  ];
+  it("uses a Hindi voice for Hindi and Hinglish, and an Indian one for English", () => {
+    expect(pickVoice("आपका ऑर्डर", voices)?.lang).toBe("hi_IN");
+    expect(pickVoice("Aapka order lagbhag 30 minute mein", voices)?.lang).toBe("hi_IN");
+    expect(pickVoice("Your order arrives in 30 minutes", voices)?.name).toContain("Neerja");
+  });
+  it("falls back to what is installed", () => {
+    expect(pickVoice("Aapka order", voices.slice(0, 2))?.name).toBe("Microsoft Heera");
+    expect(pickVoice("Your order", voices.slice(0, 1))?.lang).toBe("en-US");
+    expect(pickVoice("Your order", [])).toBeUndefined();
+  });
+  it("reads large amounts correctly", () => expect(spoken("Total ₹1,240 · 30 minutes")).toBe("Total 1,240 rupees, 30 minutes"));
+});
+
+describe("recording", () => {
+  const play = (loudness: number[]) => {
+    const pause = pauseDetector();
+    const ended = loudness.findIndex((l) => pause.hear(l, 100));
+    return { seconds: (ended + 1) / 10, spoke: pause.spoke };
+  };
+  const quiet = (n: number) => Array<number>(n).fill(0.001);
+  const loud = (n: number) => Array<number>(n).fill(0.1);
+
+  it("ends after the speaker stops, not at a short pause", () => {
+    expect(play([...quiet(10), ...loud(10), ...quiet(10), ...loud(10), ...quiet(50)])).toEqual({ seconds: 5.8, spoke: true });
+  });
+  it("gives up when nobody speaks, and never runs for long", () => {
+    expect(play(quiet(200))).toEqual({ seconds: 8, spoke: false });
+    expect(play(loud(300)).seconds).toBe(20);
+  });
 });

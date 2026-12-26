@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import { Icon } from "@/components/Icon";
 import type { useChat } from "../useChat";
-import type { SpeechLanguage } from "../voice";
 import { Composer } from "./Composer";
 import { MessageList } from "./MessageList";
 
@@ -9,13 +8,11 @@ interface Props {
   chat: ReturnType<typeof useChat>;
   welcome: ReactNode;
   renderOrder: (orderId: string) => ReactNode;
-  language: SpeechLanguage;
-  onLanguage: (language: SpeechLanguage) => void;
   readAloud: boolean;
   onReadAloud: (on: boolean) => void;
 }
 
-export function ChatPanel({ chat, welcome, renderOrder, language, onLanguage, readAloud, onReadAloud }: Props) {
+export function ChatPanel({ chat, welcome, renderOrder, readAloud, onReadAloud }: Props) {
   const { items, busy, awaiting, send, reset } = chat;
   return (
     <section className="card flex min-h-0 min-w-0 flex-1 flex-col gap-3 !p-4 md:!p-5" aria-label="Chat with Genie">
@@ -35,7 +32,7 @@ export function ChatPanel({ chat, welcome, renderOrder, language, onLanguage, re
           <button className="btn-quiet" onClick={() => void send("no")}>Not now</button>
         </div>
       )}
-      <Composer busy={busy} onSend={(text) => void send(text)} language={language} onLanguage={onLanguage} />
+      <Composer busy={busy} onSend={(text) => void send(text)} />
     </section>
   );
 }

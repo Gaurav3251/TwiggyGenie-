@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { GenieLoader } from "@/components/GenieLoader";
 import { NO_FILTERS, searchPlaces } from "@/features/explore/api/explore";
 import { FilterBar } from "@/features/explore/components/FilterBar";
 import { PlaceCard } from "@/features/explore/components/PlaceCard";
@@ -18,6 +19,7 @@ export function ExplorePage() {
       <h1 className="text-3xl font-semibold tracking-tight">Explore</h1>
       <FilterBar filters={filters} onChange={setFilters} />
       {error && <p role="alert" className="text-danger">{error}</p>}
+      {!data && loading && <GenieLoader text="Finding open restaurants" />}
       {data && (
         <>
           <p className="text-sm text-mute" role="status">

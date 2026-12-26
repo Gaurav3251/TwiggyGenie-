@@ -1,6 +1,6 @@
 # Twiggy Genie architecture
 
-Status: all required and optional features built; not deployed yet.
+Status: all required and optional features built.
 
 ## Security
 
@@ -10,7 +10,7 @@ Status: all required and optional features built; not deployed yet.
 - Password reset: a random one-time link by email, stored as a hash, valid for 30 minutes. It revokes every token, and the
   answer is the same whether or not the email has an account.
 - Group links: a long random code lets friends see the menu and add dishes. It shows nothing about the host and cannot order.
-- Abuse: rate limits are counted in Postgres so all instances share them; request bodies are capped at 64 KB.
+- Abuse: rate limits are counted in Postgres so all instances share them; request bodies are capped at 64 KB (1 MB for a voice recording).
 - Agent: the model cannot place orders, and emptying a cart or cancelling needs the user's own words.
 - Known limits: sign-up still reveals that an email is taken (there is no email verification), and MCP
   clients other than Genie cannot be forced to show a human the order preview.
@@ -57,11 +57,11 @@ frontend/src
   components/ lib/ config/ types/   shared code
 backend/app
   core/               settings, database, security, errors, logging
-  features/           auth, users, catalog, cart, orders, groups, suggestions, limits
+  features/           auth, users, catalog, cart, orders, groups, suggestions, voice, limits
                       (router, schemas, models, service, and pure rules)
   agent/              LangGraph graph, state, prompts, memory of past orders, fixed replies, chat route
   mcp_server/         MCP tools and bearer auth
-  integrations/       llm routing, mcp_client, email, weather
+  integrations/       llm routing, mcp_client, email, weather, speech
 backend/migrations    Alembic
 backend/scripts       database setup and seed
 backend/tests         unit, integration
@@ -161,6 +161,7 @@ All routes are under `/api` and need the bearer token, except health, areas, aut
 | `GET /orders`, `GET /orders/{id}`, `GET /orders/{id}/stream`, `POST /orders/{id}/cancel` | tracking |
 | `GET /orders/usual` | baskets ordered before that are still safe and open |
 | `GET /suggestions` | dishes for the time of day |
+| `POST /voice` | a recording in, its text out |
 | `POST /groups`, `GET /groups/mine`, `POST /groups/{code}/collect`, `POST /groups/{code}/close` | group order, host side |
 | `GET /groups/{code}`, `POST /groups/{code}/items`, `DELETE /groups/{code}/items/{id}` | group order, friends (no account) |
 | `POST /chat` | Genie, streamed |
@@ -171,7 +172,9 @@ All routes are under `/api` and need the bearer token, except health, areas, aut
 - Each network can create 60 accounts an hour and try a password 10 times per account in 15 minutes.
 - All limits are settings (see `backend/app/core/config.py`), for example `CHAT_MESSAGES_TOTAL_DAY`.
 - Weather comes from [Open-Meteo](https://open-meteo.com/) (free for non-commercial use, no key, CC BY 4.0). It is read live for the chosen delivery area and kept for 15 minutes. Only that area's preset coordinates are sent, never the address. Turn it off with `USE_WEATHER=false`.
-- For voice, Chrome and Edge may send the audio to Google or Microsoft to turn it into text.
+- Voice input: the browser records up to 20 seconds and stops after a pause. The server passes the recording to Whisper on Groq (`GROQ_API_KEY`, free tier) and stores nothing. Limits: 40 recordings a day per user, 180 in total. Without a key or quota, the browser's own engine takes over; Chrome and Edge may then send the audio to Google or Microsoft.
+- Speech in Hindi often arrives in Hindi script, so the code checks for yes, no, cancel, diet and allergies read both scripts (`agent/hindi.py`).
+- Read-aloud uses the voices of the browser. It picks a Hindi or Indian voice when there is one.
 - After pulling new code, run the database setup again: it applies new migrations.
 - Password reset needs an SMTP mailbox. For Gmail: host `smtp.gmail.com`, your address as `SMTP_USER` and `SMTP_FROM`, and an [app password](https://myaccount.google.com/apppasswords) (not the normal one) as `SMTP_PASSWORD`. `PUBLIC_URL` is the site address used in the link. While these are blank, the page says reset emails are not set up.
 
@@ -203,7 +206,7 @@ For #5 ("10 paneer biryanis", also in Pune, with the same gap) the script accept
 | Flash-Lite | largest free quota | weaker reasoning, covered by code rules |
 | Own auth with opaque, hashed tokens | no third party, revoked instantly | a database lookup per request |
 | Search explains itself: everyday words become filters, and an empty result names the closest match | every assistant needs fewer calls, not only Genie | a word list to maintain |
-| Speech in the browser | free, no key, no audio on our server | quality depends on the browser; Firefox has no speech input |
+| Whisper for speech input, the browser for reading aloud | understands Hindi mixed with English; no new key | recordings go to Groq; the sound of the voice depends on the browser |
 | Group page refreshes every 6 seconds | no open connections for guests | small delay before new dishes show |
 | Drawn cuisine art instead of photos | no image hosting or licences | dishes of one cuisine look alike |
 

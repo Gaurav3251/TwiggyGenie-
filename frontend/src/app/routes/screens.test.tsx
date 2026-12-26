@@ -1,5 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
+import { Footer } from "@/components/Footer";
+import { GenieLoader } from "@/components/GenieLoader";
 import { MessageList } from "@/features/chat/components/MessageList";
 import { fromUser, toPayload } from "@/features/profile/form";
 import type { User } from "@/types";
@@ -46,6 +48,12 @@ describe("screens", () => {
       { id: "4", kind: "order", orderId: "ORD-1" },
     ]);
     for (const text of ["chicken biryani", "4 places found", "<strong>Dum Biryani</strong> &lt;b&gt;", "Order ORD-1"]) expect(html).toContain(text);
+  });
+
+  it("credits the developer, and says what is loading", () => {
+    const footer = renderToStaticMarkup(<Footer />);
+    for (const text of [`© ${new Date().getFullYear()} Twiggy Genie`, 'href="https://github.com/Gaurav3251"', "GauravDT"]) expect(footer).toContain(text);
+    expect(renderToStaticMarkup(<GenieLoader text="Opening the menu" />)).toMatch(/role="status".*Opening the menu/);
   });
 
   it("turns a saved profile into a form and back", () => {

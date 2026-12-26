@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
+import { GenieLoader } from "@/components/GenieLoader";
 import { Icon } from "@/components/Icon";
 import { CartPanel } from "@/features/cart/components/CartPanel";
 import { ChatPanel } from "@/features/chat/components/ChatPanel";
 import { useChat } from "@/features/chat/useChat";
-import { speak, stopSpeaking, type SpeechLanguage } from "@/features/chat/voice";
+import { prepareVoices, speak, stopSpeaking } from "@/features/chat/voice";
 import { HostGroup } from "@/features/groups/components/HostGroup";
 import { fetchUsual } from "@/features/orders/api/orders";
 import { LiveOrder } from "@/features/orders/components/LiveOrder";
@@ -14,18 +15,20 @@ import { useLoad } from "@/lib/useLoad";
 export function ChatPage() {
   const [version, setVersion] = useState(0);
   const [cartOpen, setCartOpen] = useState(false);
-  const [language, setLanguage] = useState<SpeechLanguage>("en-IN");
   const [readAloud, setReadAloud] = useState(false);
   // A reply can arrive long after the message was sent, so it reads the current setting.
-  const voice = useRef({ readAloud, language });
+  const aloud = useRef(readAloud);
   useEffect(() => {
-    voice.current = { readAloud, language };
-  }, [readAloud, language]);
-  useEffect(() => stopSpeaking, []);
+    aloud.current = readAloud;
+  }, [readAloud]);
+  useEffect(() => {
+    prepareVoices();
+    return stopSpeaking;
+  }, []);
 
   const chat = useChat({
     onActivity: () => setVersion((v) => v + 1),
-    onReply: (text) => voice.current.readAloud && speak(text, voice.current.language),
+    onReply: (text) => aloud.current && speak(text),
   });
 
   return (
@@ -38,8 +41,6 @@ export function ChatPage() {
           chat={chat}
           welcome={<Welcome onSend={(text) => void chat.send(text)} />}
           renderOrder={(id) => <LiveOrder orderId={id} />}
-          language={language}
-          onLanguage={setLanguage}
           readAloud={readAloud}
           onReadAloud={(on) => {
             if (!on) stopSpeaking();
@@ -69,8 +70,9 @@ function Welcome({ onSend }: { onSend: (text: string) => void }) {
     document.addEventListener("visibilitychange", refresh);
     return () => document.removeEventListener("visibilitychange", refresh);
   }, []);
-  const suggestions = useLoad(fetchSuggestions, visit).data;
+  const { data: suggestions, loading } = useLoad(fetchSuggestions, visit);
   const usual = useLoad(fetchUsual, "usual").data?.[0];
+  if (!suggestions && loading) return <GenieLoader text="Genie is looking for good food near you" />;
   return (
     <div className="space-y-6 py-2 md:py-6">
       <h2 className="max-w-xl text-3xl font-semibold tracking-tight md:text-4xl">{suggestions?.headline ?? "What are you hungry for"}?</h2>

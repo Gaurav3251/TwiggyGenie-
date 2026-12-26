@@ -17,7 +17,15 @@ export class ApiError extends Error {
 }
 
 export async function api<T>(path: string, body?: unknown, method = body ? "POST" : "GET", extra: Record<string, string> = {}): Promise<T> {
-  const res = await fetch(`/api${path}`, { method, headers: { ...headers(), ...extra }, body: body ? JSON.stringify(body) : undefined });
+  return answer<T>(await fetch(`/api${path}`, { method, headers: { ...headers(), ...extra }, body: body ? JSON.stringify(body) : undefined }));
+}
+
+/** Sends a file as it is, such as a voice recording. */
+export async function upload<T>(path: string, file: Blob): Promise<T> {
+  return answer<T>(await fetch(`/api${path}`, { method: "POST", headers: { ...headers(), "Content-Type": file.type }, body: file }));
+}
+
+async function answer<T>(res: Response): Promise<T> {
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new ApiError(data.error?.message ?? `Request failed (${res.status})`, data.error?.code);
   return data as T;

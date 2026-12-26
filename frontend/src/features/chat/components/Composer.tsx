@@ -1,21 +1,28 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { Icon } from "@/components/Icon";
 import { useListening, type SpeechLanguage } from "../voice";
 
 interface Props {
   busy: boolean;
   onSend: (text: string) => void;
-  language: SpeechLanguage;
-  onLanguage: (language: SpeechLanguage) => void;
 }
 
-export function Composer({ busy, onSend, language, onLanguage }: Props) {
+const PLACEHOLDER = {
+  idle: "What do you feel like eating?",
+  listening: "Listening… English, Hindi or both",
+  working: "Writing down what you said…",
+};
+
+export function Composer({ busy, onSend }: Props) {
   const [draft, setDraft] = useState("");
-  const voice = useListening((text, final) => {
-    if (!final) return setDraft(text);
-    setDraft("");
-    onSend(text);
+  const [language, setLanguage] = useState<SpeechLanguage>("en-IN");
+  const box = useRef<HTMLInputElement>(null);
+  // The words go into the message box, so a wrong one can be corrected before Genie acts on it.
+  const voice = useListening((text) => {
+    setDraft(text);
+    box.current?.focus();
   });
+  const listening = voice.state === "listening";
 
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -28,30 +35,31 @@ export function Composer({ busy, onSend, language, onLanguage }: Props) {
     <form onSubmit={submit}>
       <div className="flex items-center gap-1.5 rounded-full border border-line bg-canvas p-1.5 focus-within:border-accent">
         <input
+          ref={box}
           className="min-w-0 flex-1 bg-transparent px-3 outline-none placeholder:text-mute"
           aria-label="Message"
           maxLength={500}
-          placeholder={voice.listening ? "Listening…" : "What do you feel like eating?"}
+          placeholder={PLACEHOLDER[voice.state]}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
         />
         {voice.supported && (
           <>
-            <button
+            {voice.browserOnly && <button
               type="button"
               className="btn-icon text-xs font-semibold"
               aria-label={`Speaking ${language === "en-IN" ? "English" : "Hindi"}. Switch language`}
-              onClick={() => onLanguage(language === "en-IN" ? "hi-IN" : "en-IN")}
+              onClick={() => setLanguage(language === "en-IN" ? "hi-IN" : "en-IN")}
             >
               {language === "en-IN" ? "EN" : "हिं"}
-            </button>
+            </button>}
             <button
               type="button"
-              className={`btn-icon ${voice.listening ? "animate-blink !bg-warm !text-canvas" : ""}`}
-              aria-label={voice.listening ? "Stop listening" : "Speak your order"}
-              aria-pressed={voice.listening}
-              disabled={busy}
-              onClick={() => (voice.listening ? voice.stop() : voice.start(language))}
+              className={`btn-icon ${listening ? "animate-blink !bg-warm !text-canvas" : ""}`}
+              aria-label={listening ? "Stop listening" : "Speak your order"}
+              aria-pressed={listening}
+              disabled={busy || voice.state === "working"}
+              onClick={() => (listening ? voice.stop() : voice.start(language))}
             >
               <Icon name="mic" />
             </button>

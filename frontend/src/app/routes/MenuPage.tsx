@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { DishArt } from "@/components/DishArt";
 import { DishRow } from "@/components/DishRow";
+import { GenieLoader } from "@/components/GenieLoader";
 import { Icon } from "@/components/Icon";
 import { addDish } from "@/features/cart/api/cart";
 import { CartPanel } from "@/features/cart/components/CartPanel";
@@ -45,7 +46,7 @@ export function MenuPage() {
   }
 
   if (error) return <main><p role="alert" className="text-danger">{error}</p><Link to="/explore" className="link">Back to Explore</Link></main>;
-  if (!menu) return <main className="text-mute">Loading the menu…</main>;
+  if (!menu) return <main className="flex flex-1"><GenieLoader text="Opening the menu" /></main>;
   const available = menu.open && menu.delivers_to_you;
 
   return (

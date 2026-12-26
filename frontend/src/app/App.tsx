@@ -1,5 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import { Footer } from "@/components/Footer";
+import { GenieLoader } from "@/components/GenieLoader";
 import { Icon, type IconName } from "@/components/Icon";
 import { Logo } from "@/components/Logo";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -36,7 +38,7 @@ export function App() {
       });
   }, [user]);
 
-  if (user === undefined) return <p className="p-8 text-mute">Loading…</p>;
+  if (user === undefined) return <GenieLoader fullScreen text="Waking up the genie" />;
 
   const logout = async (everywhere = false) => {
     await revoke(everywhere).catch(() => {}); // the browser forgets the token even if the server is unreachable
@@ -70,6 +72,8 @@ export function App() {
         <Route path="/profile" element={priv((u) => <ProfilePage user={u} onSave={setUser} onLogoutEverywhere={() => void logout(true)} />)} />
         <Route path="*" element={<Navigate to="/" />} />
       </Routes>
+      {/* On a phone the chat needs the room. */}
+      <Footer className={fixed ? "pt-2.5 max-md:hidden" : "border-t border-line py-5"} />
       {user && <Tabs className="fixed inset-x-3 bottom-3 z-20 flex justify-around shadow-xl shadow-black/20 md:hidden" />}
     </div>
   );

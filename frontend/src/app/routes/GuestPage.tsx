@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { DishArt } from "@/components/DishArt";
+import { GenieLoader } from "@/components/GenieLoader";
 import { DishRow } from "@/components/DishRow";
 import { addGuestItem, fetchGuestGroup, removeGuestItem } from "@/features/groups/api/groups";
 import { GroupItems } from "@/features/groups/components/GroupItems";
@@ -34,7 +35,8 @@ export function GuestPage() {
     setBusy(false);
   }
 
-  if (!group) return <main className="card mx-auto max-w-md">{error ? <p role="alert">{error}</p> : "Loading…"}</main>;
+  if (!group && !error) return <main className="flex flex-1"><GenieLoader text="Joining the group order" /></main>;
+  if (!group) return <main className="card mx-auto max-w-md"><p role="alert">{error}</p></main>;
   if (!group.open) return <main className="card mx-auto max-w-md"><h1 className="text-2xl font-semibold">This group order is closed</h1><p className="mt-2 text-mute">Ask your friend for a new link.</p></main>;
 
   return (
