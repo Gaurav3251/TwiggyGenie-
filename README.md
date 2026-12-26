@@ -170,7 +170,7 @@ More in [ARCHITECTURE.md](ARCHITECTURE.md#eval-findings).
 | G1 Streaming and tool trace | Done: replies appear word by word, tools are shown in plain words and open to the exact call |
 | G2 "Your usual" | Done, from past orders; only dishes that are still safe and available |
 | G3 Live tracking | Done, pushed into the chat over SSE |
-| Bonus: voice | Done: speech becomes text with Whisper on Groq (English, Hindi, Hinglish), which you can correct before sending; replies can be read aloud. Tested with recordings, not yet with a real microphone |
+| Bonus: voice | Done: speech becomes text with Whisper on Groq (English, Hindi, Hinglish), which you can correct before sending; replies can be read aloud. Tested with a real microphone |
 | Bonus: Hinglish | Done |
 | Bonus: group orders | Done |
 | Bonus: suggestions | Done, by time of day and by the live weather in the user's delivery area, which the chat always shows |
