@@ -176,15 +176,16 @@ All routes are under `/api` and need the bearer token, except health, areas, aut
 - Speech in Hindi often arrives in Hindi script, so the code checks for yes, no, cancel, diet and allergies read both scripts (`agent/hindi.py`).
 - Read-aloud uses the voices of the browser. It picks a Hindi or Indian voice when there is one.
 - After pulling new code, run the database setup again: it applies new migrations.
+- On Vercel, `vercel.json` deploys `frontend/` and `backend/` together. The function region must match the database region, or every lookup is slower.
 - Password reset needs an SMTP mailbox. For Gmail: host `smtp.gmail.com`, your address as `SMTP_USER` and `SMTP_FROM`, and an [app password](https://myaccount.google.com/apppasswords) (not the normal one) as `SMTP_PASSWORD`. `PUBLIC_URL` is the site address used in the link. While these are blank, the page says reset emails are not set up.
 
 ## Eval findings
 
 The results table is in the [README](README.md#evals).
 
-**The three failures.** #15 and #29 are both "chicken biryani for two", in Delhi and in Pune. The dataset has no biryani in either city. Genie says so and offers something else, but the request expects an order preview, so it counts as a failure. #5 ("10 paneer biryanis for the office") failed in this run because Genie treated the usual budget as a hard limit and asked again instead of showing the preview. It passed 5 out of 5 when repeated.
+**The two failures.** #15 and #29 are both "chicken biryani for two", in Delhi and in Pune. The dataset has no biryani in either city. Genie says so and offers something else, but the request expects an order preview, so it counts as a failure. #5 ("10 paneer biryanis for the office") failed in an earlier run because Genie treated the usual budget as a hard limit and asked again instead of showing the preview. It passed 5 out of 5 when repeated.
 
-**The score moves by about one between runs**, because a model does not answer the same way twice. Recent full runs scored 38, 37, 37 and 37, with no violations in any of them.
+**The score moves by about one between runs**, because a model does not answer the same way twice. The last five full runs scored 38, 37, 37, 37 and 38, with no violations in any of them.
 
 **One failure and what changed.** #2 ("get me a light jain lunch") failed in two of those runs. The first time, a new rule stopped Genie after three empty searches, before it tried a broad one. The second time, Genie saw the dish it had just added, took it for an older cart item and skipped the preview. Now an empty search names safe dishes that are available, and the prompt says the cart includes what was added in this turn. The request then passed 7 out of 7; the older code passed 1 out of 3.
 

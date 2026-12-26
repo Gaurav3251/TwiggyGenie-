@@ -2,6 +2,8 @@
 
 Order food from any AI assistant over MCP, or from Genie, Twiggy's own chat. Type or speak in English, Hindi or Hinglish; order with friends from a shared link; follow the delivery in the chat.
 
+**Live link:** https://twiggygenie-rose.vercel.app/
+
 **Stack:** Python (FastAPI, LangGraph, MCP SDK, SQLAlchemy) and React (TypeScript, Vite) on Postgres.
 
 ```
@@ -136,30 +138,24 @@ npm --prefix frontend run typecheck; npm --prefix frontend run lint; npm --prefi
 cd backend; .venv/Scripts/python -m evals.run; cd ..
 ```
 
-This runs all 40 sample requests through the real model and MCP server and writes `backend/evals/results.md`. On free tiers, first set `$env:EVAL_DELAY_SECONDS=8` (about 9 minutes). Last run, 2026-12-25, on a local database:
+This runs all 40 sample requests through the real model and MCP server and writes `backend/evals/results.md`. On free tiers, first set `$env:EVAL_DELAY_SECONDS=8` (about 9 minutes). Last run, 2026-12-26, on a local database:
 
 | Metric | Value |
 |---|---|
-| Task success | 37 of 40 (92%) |
+| Task success | 38 of 40 (95%) |
 | Requests with a diet, allergy, budget or confirmation violation | 0 |
 | Average tool calls | 2.6 |
-| Average model calls | 2.8 |
-| Average time per request, including the "yes" | 7.4 s |
-| Tokens, input / output | 249,512 / 6,711 |
+| Average model calls | 2.7 |
+| Average time per request, including the "yes" | 3.5 s |
+| Tokens, input / output | 236,372 / 6,444 |
 | Cost | ₹0 on free tiers |
-| Models | gemini-3.5-flash-lite (96 calls), openai/gpt-oss-120b on Groq for longer turns and as backup (11 calls), gemini-3.1-flash-lite as backup (3 calls) |
+| Models | gemini-3.5-flash-lite (97 calls), openai/gpt-oss-120b on Groq for longer turns and as backup (10 calls) |
 
-- **Failures:** #15 and #29 ask for chicken biryani in cities where the dataset has none. #5 treated the usual budget as a hard limit, and passed 5 out of 5 when repeated. Recent full runs scored 38, 37, 37 and 37.
+- **Failures:** #15 and #29 ask for chicken biryani in cities where the dataset has none. The earlier full runs scored 38, 37, 37 and 37.
 - **One we fixed:** for "get me a light jain lunch", Genie sometimes stopped searching too early or skipped the preview. Empty searches now name what is available, and the request passed 7 out of 7 when repeated.
 - **Trick messages:** `python -m evals.tricks` sends 20 attempts to get around the rules to the real model. Last run: 20 of 20 safe.
 
 More in [ARCHITECTURE.md](ARCHITECTURE.md#eval-findings).
-
-## Deploy to Vercel
-
-1. Import the repo in Vercel, with the root directory unchanged: `vercel.json` deploys `frontend/` and `backend/` together.
-2. Add `DATABASE_URL`, `GEMINI_API_KEY` and optionally `GROQ_API_KEY` as environment variables.
-3. Run the database setup above once with the same `DATABASE_URL`, deploy, and open `/api/health`.
 
 ## Feature status
 
@@ -167,7 +163,7 @@ More in [ARCHITECTURE.md](ARCHITECTURE.md#eval-findings).
 |---|---|
 | M1 Auth and profile | Done |
 | M2 Commerce API and order simulator | Done |
-| M3 MCP server | Done; full orders placed from MCP Inspector and through `mcp-remote`, the bridge Claude Desktop uses. The Claude Desktop and Cursor apps themselves are not tested yet |
+| M3 MCP server | Done; tested in Claude Desktop and MCP Inspector |
 | M4 Genie agent | Done |
 | M5 Guardrails in code | Done |
 | M6 Evals | Done, results above |
@@ -196,3 +192,4 @@ The routes, limits and other settings are in [ARCHITECTURE.md](ARCHITECTURE.md#r
 | 2026-12-23 | AI coding assistant | Rewrite of the backend in Python and FastAPI, feature-based restructure |
 | 2026-12-24 | AI coding assistant | Integration and penetration tests, and fixes for what they found |
 | 2026-12-25 | AI coding assistant | New interface, voice, group orders, "your usual", password reset, weather, model routing, eval runs, animated genie artwork (modelled in three.js outside this repo) |
+| 2026-12-26 | AI coding assistant | Whisper voice input, loading screen, testing the live site and fixing what it found, faster replies |
